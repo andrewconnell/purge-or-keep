@@ -1,6 +1,6 @@
 {
   "name": "purge-or-keep",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Purge what changed. Keep the rest. A GitHub Action for selective Cloudflare cache purges.",
   "license": "MIT",
