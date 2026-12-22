@@ -20,7 +20,7 @@ npm test                         # run the action's tests (Vitest, Node)
 npm run test:coverage            # the same, with the 100% coverage gate CI runs
 npm run test:hugo                # the tests that run the real hugo deploy (needs a withdeploy Hugo on PATH)
 npm run typecheck:scripts        # type-check scripts/**/*.mts (tsconfig.scripts.json, noEmit)
-npm run test:scripts             # node --test scripts/*.test.mts scripts/settings-names/*.test.mts (repo guards and tooling tests)
+npm run test:scripts             # node --test over the scripts/ and site/scripts/ tests (repo guards and tooling tests)
 npm run lint:workflows           # actionlint over .github/workflows and examples/
 npm run lint:workflows:security  # zizmor over .github/ at medium severity and above
 npm run actions:lock             # regenerate .github/workflows/actions.lock (gh actions-lock)
@@ -40,6 +40,7 @@ dist/index.js      the bundle GitHub runs (committed; CI fails when stale)
 action.yml         the action's metadata (node24)
 examples/          the workflows the README shows
 scripts/           repo tooling and guard tests (.mts)
+site/              the product site, its own npm package, not deployed yet (docs/site.md)
 docs/              documentation, specs, and ADRs (docs/adrs/)
 .github/           workflows and composite actions
 .claude/           Claude Code settings, rules, and commands
@@ -87,7 +88,7 @@ Config lives in `release-please-config.json` + `.release-please-manifest.json`, 
 
 > See [`docs/build-code-release.md`](docs/build-code-release.md) for the flow as a diagram and the runbook.
 
-GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check.
+GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the product site in `site/`, which nothing deploys yet ([`docs/site.md`](docs/site.md)). The site's facts test compares the page with the README and `action.yml`, so a change to either may need one in `site/content/`.
 
 ### Action pins
 

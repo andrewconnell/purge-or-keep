@@ -9,3 +9,8 @@ dist/*
 .env
 .claude/worktrees/
 .superpowers/
+# the product site (site/): build output, dependencies, test results
+site/dist/
+site/node_modules/
+site/.build/
+site/test-results/

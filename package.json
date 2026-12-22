@@ -31,7 +31,7 @@
     "test:coverage": "vitest run --coverage",
     "test:hugo": "vitest run --config vitest.hugo.config.mts",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
-    "test:scripts": "node --test scripts/*.test.mts scripts/settings-names/*.test.mts",
+    "test:scripts": "node --test scripts/*.test.mts scripts/settings-names/*.test.mts site/scripts/agent-readiness/*.test.mts site/scripts/agent-docs/*.test.mts",
     "lint:workflows": "actionlint -shellcheck= -ignore 'constant expression \"false\" in condition' && actionlint -shellcheck= examples/*.yml",
     "lint:workflows:security": "uvx zizmor@1.32.0 --min-severity medium .",
     "actions:lock": "gh actions-lock --no-narrow --ignore-local-actions",
