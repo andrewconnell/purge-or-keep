@@ -73,6 +73,8 @@ Tests gate pull requests (ADR [0006](adrs/0006-tests-gate-prs.md)). Every PR and
 
 `hugo-canary.yml` runs `test:hugo` weekly and on dispatch against the latest Hugo release. It gates nothing. When the tests fail it opens an issue titled `Hugo <version> changed its deploy output`, labelled `type:bug`, or comments on the open one. A failed install reports nothing. To change the pinned version, edit the `version` input in `test-package.yml`.
 
+`test-site.yml` type-checks, tests and builds the product site in `site/`, then runs its linux visual snapshots. It is path-filtered, so it is not a required check ([`site.md`](site.md#ci)). The site is not deployed yet.
+
 `version-advisor.yml` comments the predicted bump on every PR and fails when a change to versioned paths has a title that is not a Conventional Commit.
 
 ## 4. Skip markers

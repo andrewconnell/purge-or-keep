@@ -59,6 +59,13 @@ describe("App", () => {
     expect(html).toContain('width="1740" height="1012"');
   });
 
+  it("breaks a tagline of several sentences only between them, and leaves one sentence alone", () => {
+    const h1 = (html: string) => html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
+    const several = h1(renderToStaticMarkup(<App content={{ ...minimal, product: { ...minimal.product, tagline: "Do this. Keep that." } }} />));
+    expect(several).toContain('<span class="inline-block">Do this.</span> <span class="inline-block">Keep that.</span>');
+    expect(h1(renderToStaticMarkup(<App content={minimal} />))).not.toContain("inline-block");
+  });
+
   it("marks links that leave the site as external", () => {
     const html = renderToStaticMarkup(<App content={real} />);
     expect(html).toMatch(/href="https:\/\/github.com\/andrewconnell\/purge-or-keep" target="_blank" rel="noopener noreferrer"/);

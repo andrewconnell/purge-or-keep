@@ -93,9 +93,9 @@ To refresh the baselines after an intended visual change:
 
 ## CI
 
-`test-site.yml` runs on PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows) or the workflow, and by hand. Its `unit` job runs `npm ci`, `typecheck`, `test` and `build` in `site/`. Its `visual` job builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container.
+`test-site.yml` runs on PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows), `README.md`, `action.yml` or the workflow, and by hand. Its `unit` job runs `npm ci`, `typecheck`, `test` and `build` in `site/`. Its `visual` job builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container.
 
-It is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. It never cuts a release: `release-please-config.json` excludes `site`. The facts test reads the README and `action.yml`, so run `npm test` in `site/` after changing either.
+It is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. It never cuts a release: `release-please-config.json` excludes `site`. The facts test compares the page with the README and `action.yml`, so a change to either can fail it.
 
 ### Visual baselines
 

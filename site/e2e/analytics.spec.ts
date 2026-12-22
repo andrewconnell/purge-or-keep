@@ -51,7 +51,7 @@ test("copy, theme and link clicks send Ahrefs events, and nothing lands on the d
   await expect.poll(() => ahrefsEvents(page)).toEqual([]);
   expect(ahrefs).toEqual(["https://analytics.ahrefs.com/analytics.js"]);
 
-  await page.getByRole("button", { name: "Copy install command" }).click();
+  await page.getByRole("button", { name: "Copy workflow line" }).click();
   await expect(page.getByText("Copied").first()).toBeAttached();
   await page.getByRole("tab", { name: "Agent" }).click();
   await page.getByRole("tabpanel").getByRole("button", { name: "Copy agent prompt" }).click();
@@ -62,7 +62,7 @@ test("copy, theme and link clicks send Ahrefs events, and nothing lands on the d
   await expect
     .poll(() => ahrefsEvents(page))
     .toEqual([
-      ["site/copy_install_command"],
+      ["site/copy_workflow_line"],
       ["site/copy_agent_prompt"],
       ["site/theme_toggle", { props: { theme: "dark" } }],
       ["site/outbound_click", { props: { host: "github.com", target: "github" } }],

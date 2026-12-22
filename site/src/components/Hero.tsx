@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { AgentRunbook, Hero as HeroContent, Product } from "../content/types";
 import { CommandChip, type CommandTab } from "./CommandChip";
 import { Icon } from "./Icon";
@@ -17,6 +18,24 @@ function KeepHyphenatedWords({ text }: { text: string }) {
           part
         ),
       )}
+    </>
+  );
+}
+
+/** A tagline of several sentences breaks between them first, so no line ends on a stray first word. */
+function Tagline({ text }: { text: string }) {
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  if (sentences.length === 1) return <KeepHyphenatedWords text={text} />;
+  return (
+    <>
+      {sentences.map((sentence, i) => (
+        <Fragment key={i}>
+          {i > 0 && " "}
+          <span className="inline-block">
+            <KeepHyphenatedWords text={sentence} />
+          </span>
+        </Fragment>
+      ))}
     </>
   );
 }
@@ -56,7 +75,7 @@ export function Hero({ product, hero, agent }: HeroProps) {
           {/* read as "Name: tagline" by screen readers and converters, not "NameTagline" */}
           <span className="sr-only">: </span>
           <span className="mt-3 block text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-6xl lg:text-7xl">
-            <KeepHyphenatedWords text={product.tagline} />
+            <Tagline text={product.tagline} />
           </span>
         </h1>
 
