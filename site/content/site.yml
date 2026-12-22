@@ -1,0 +1,132 @@
+# The product site's metadata, links and hero, read at build time by
+# src/content/load.ts. Prose sections live in sections/*.md, images in
+# images/. Every string may use these placeholders, which the loader
+# fills in (an unknown one fails the build):
+#
+#   {{url}}          the canonical URL below, with its trailing slash
+#   {{repo}}         product.repoUrl
+#   {{npm}}          software.npmUrl
+#   {{marketplace}}  software.marketplaceUrl
+#   {{version}}      the version, such as v1.0.1 (product.versionFrom)
+#
+# Inline text accepts `code`, **bold** and [links](https://example.com).
+
+url: https://zonekeeper.andrewconnell.com/
+language: en-US
+title: "Zonekeeper: cautious DNS-as-code for Cloudflare"
+description: >-
+  Keep your Cloudflare DNS in a YAML file in your repo. A pull request
+  shows the exact plan, and the merge applies only that reviewed plan.
+  Free and open source: a GitHub Action and an npm CLI.
+keywords: [cloudflare, dns, dns-as-code, github-action, gitops]
+
+# robots.txt Content-Signal for every crawler. Flip a value here, for
+# example ai-train=yes, and every generated file follows.
+contentSignal: "search=yes, ai-input=yes, ai-train=no"
+
+# public/social.png is drawn by `npm run social-image` from this file.
+socialImage:
+  src: social.png
+  alt: "Zonekeeper: cautious DNS-as-code for Cloudflare"
+
+themeColor:
+  light: "#EFEBE0"
+  dark: "#04070F"
+
+product:
+  name: Zonekeeper
+  tagline: Cautious DNS-as-code for Cloudflare
+  description: >-
+    Keep your Cloudflare DNS in a YAML file in your repo. A pull request
+    shows the exact plan, and the merge applies only that reviewed plan.
+  # the version shown in the header; read from this package.json
+  versionFrom: ../package.json
+  repoUrl: https://github.com/andrewconnell/zonekeeper
+
+software:
+  applicationCategory: DeveloperApplication
+  operatingSystem: "GitHub Actions (Linux runners); Node.js 22.18 or later on Linux, macOS or Windows"
+  npmUrl: https://www.npmjs.com/package/@andrewconnell/zonekeeper
+  marketplaceUrl: https://github.com/marketplace/actions/zonekeeper-dns-for-cloudflare
+  license:
+    label: MIT
+    href: "{{repo}}/blob/main/LICENSE"
+
+author:
+  name: Andrew Connell
+  url: https://www.andrewconnell.com/
+  id: https://www.andrewconnell.com/#person
+  twitter: "@andrewconnell_"
+
+hero:
+  announcement:
+    label: "{{version}} is out. Read the changelog"
+    href: "{{repo}}/blob/main/CHANGELOG.md"
+  actions:
+    - label: Read the setup guide
+      href: "#quick-start"
+    - label: Agent runbook
+      href: llms.txt
+      icon: bot
+    - label: View on GitHub
+      href: "{{repo}}"
+      icon: github
+  installCommand: npx @andrewconnell/zonekeeper init example.com
+
+agent:
+  title: Using an agent?
+  text: >-
+    Hand it the runbook. It sets everything up read-only, stops for you
+    whenever a token is involved, and ends with a pull request that
+    changes nothing.
+  prompt: >-
+    Read {{url}}llms.txt and follow it to put my Cloudflare zone
+    example.com under Zonekeeper in this repo.
+  runbook:
+    label: Read the agent runbook (llms.txt)
+    href: llms.txt
+
+screenshot:
+  image:
+    src: images/plan-comment-light.png
+    srcDark: images/plan-comment-dark.png
+    alt: >-
+      A Zonekeeper plan comment on a pull request for example.com: one
+      update, one create and one delete, one undeclared record that will
+      not be touched, and the plan's fingerprint.
+  caption: >-
+    The plan comment on a pull request. Merging applies exactly this
+    plan, checked by its fingerprint.
+
+usedOn:
+  sites:
+    - name: andrewconnell.com
+      href: https://www.andrewconnell.com
+    - name: voitanos.io
+      href: https://www.voitanos.io
+
+footer:
+  links:
+    - "Zonekeeper on [GitHub]({{repo}}) & [the Marketplace]({{marketplace}})"
+    - "Zonekeeper on [npmjs.org]({{npm}})"
+    - "[Setup guide]({{repo}}#quick-start)"
+    - "[Agent runbook: llms.txt](llms.txt)"
+    - "[Security policy]({{repo}}/blob/main/SECURITY.md)"
+    - "[License]({{repo}}/blob/main/LICENSE)"
+
+# Cookieless analytics, emitted only when the build runs with
+# SITE_ANALYTICS=on (the Pages deploy sets it) and only for the sinks
+# with a value. Every other build, the tests and the visual baselines
+# carry none, and the footer note below appears only with them. See
+# docs/site.md, "Analytics".
+analytics:
+  # Ahrefs Web Analytics data key. Ahrefs keys web analytics by
+  # registrable domain, so this is the andrewconnell.com key; reports
+  # tell the sites apart by hostname.
+  ahrefsKey: aDWE4nl0R5UehB//S89OJA
+  privacyNote: >-
+    This page counts visits without cookies: the page, the referrer,
+    country, browser, and clicks on the copy buttons and on
+    links to GitHub, npm and `llms.txt`. The analytics store nothing on
+    your device; only a theme you pick is saved, in local storage.
+    [What runs and why]({{repo}}/blob/main/docs/site.md#analytics).
