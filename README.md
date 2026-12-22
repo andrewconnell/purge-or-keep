@@ -2,6 +2,8 @@
 
 Purge what changed. Keep the rest. When in doubt, purge. Purge or Keep is a GitHub Action for static sites behind Cloudflare: it runs after your deploy and purges only the URLs of the files the deploy changed, so the rest of your site stays cached at the edge. When it cannot be sure what changed, or how to purge it, it purges the whole zone and says why. An unneeded full purge costs a cold cache, but a missed URL leaves a stale page until its TTL runs out. It reads `hugo deploy` logs, or a list of changed files from any other deploy tool.
 
+The product site is at [purge-or-keep.andrewconnell.com](https://purge-or-keep.andrewconnell.com/). To have an agent set Purge or Keep up for you, point it at the site's [agent runbook (llms.txt)](https://purge-or-keep.andrewconnell.com/llms.txt).
+
 ## Quick start
 
 You need a site on a Cloudflare zone, a GitHub Actions workflow that deploys it, and the [GitHub CLI](https://cli.github.com/).

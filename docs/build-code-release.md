@@ -6,7 +6,7 @@ Related docs: [`CLAUDE.md`](../CLAUDE.md) for architecture and commands, [`docs/
 
 ## The whole flow
 
-Every push to `main` runs the tests and release-please. release-please works out whether a version should be cut. A release is a tag, a GitHub Release and a move of the floating major tag. Nothing is deployed, and nothing is published to npm.
+Every push to `main` runs the tests and release-please. release-please works out whether a version should be cut. A release is a tag, a GitHub Release and a move of the floating major tag. Nothing is published to npm. The one deployment is the product site: `site-pages.yml` publishes `site/` to GitHub Pages on pushes to `main` that touch it, independent of any release.
 
 ```mermaid
 flowchart TD
@@ -73,7 +73,7 @@ Tests gate pull requests (ADR [0006](adrs/0006-tests-gate-prs.md)). Every PR and
 
 `hugo-canary.yml` runs `test:hugo` weekly and on dispatch against the latest Hugo release. It gates nothing. When the tests fail it opens an issue titled `Hugo <version> changed its deploy output`, labelled `type:bug`, or comments on the open one. A failed install reports nothing. To change the pinned version, edit the `version` input in `test-package.yml`.
 
-`test-site.yml` type-checks, tests and builds the product site in `site/`, then runs its linux visual snapshots. It is path-filtered, so it is not a required check ([`site.md`](site.md#ci)). The site is not deployed yet.
+`test-site.yml` type-checks, tests and builds the product site in `site/`, then runs its linux visual snapshots. It is path-filtered, so it is not a required check ([`site.md`](site.md#ci-deploy-and-scans)). `site-pages.yml` runs the unit gate again and deploys the site, `site-agent-checks.yml` scans the live site weekly and after each deploy, and `site-monitor.yml` checks it daily.
 
 `version-advisor.yml` comments the predicted bump on every PR and fails when a change to versioned paths has a title that is not a Conventional Commit.
 
@@ -197,6 +197,8 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
    ```
 
 1. Install the release-please GitHub App on this repository by hand. Then set the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID` and the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
+
+1. Set up GitHub Pages for the product site. Verify the parent domain at the account level first (**Settings** → **Pages** → **Verified domains**), so that no other account can claim the name. Then, in the repository's Pages settings, choose **GitHub Actions** as the source and set the custom domain `purge-or-keep.andrewconnell.com`. Add a CNAME from that name to `andrewconnell.github.io`, DNS only, and turn on **Enforce HTTPS** once the certificate is issued. The first `site-pages.yml` run creates the `github-pages` environment.
 
 1. Confirm the ruleset and the merge settings took effect.
 

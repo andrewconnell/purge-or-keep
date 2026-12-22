@@ -1,9 +1,6 @@
 # The product site
 
-The one-page product site for `purge-or-keep.andrewconnell.com` lives in [`site/`](../site/). It is its own npm package, separate from the action: TypeScript, Vite, React 19, Tailwind CSS v4, Vitest and Playwright. The page is prerendered to static HTML at build time and hydrated in the browser, so it reads fully without JavaScript. Nothing under `site/` is part of the action or cuts a release.
-
-> [!NOTE]
-> The site is not deployed yet. It goes live with v1.0.0, and the workflows that deploy, scan and monitor it are added then. List the action on the GitHub Marketplace first: the page links to its listing, which answers 404 until then.
+The one-page product site at `purge-or-keep.andrewconnell.com` lives in [`site/`](../site/). It is its own npm package, separate from the action: TypeScript, Vite, React 19, Tailwind CSS v4, Vitest and Playwright. The page is prerendered to static HTML at build time and hydrated in the browser, so it reads fully without JavaScript. Nothing under `site/` is part of the action or cuts a release.
 
 The template comes from the companion project, [Zonekeeper](https://github.com/andrewconnell/zonekeeper). Carry a fix to the template, not the content, to the other repo.
 
@@ -91,11 +88,29 @@ To refresh the baselines after an intended visual change:
 1. Look at the changed PNGs before you commit them.
 1. Run `npm run test:visual` to confirm both platforms pass.
 
-## CI
+## CI, deploy and scans
 
-`test-site.yml` runs on PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows), `README.md`, `action.yml` or the workflow, and by hand. Its `unit` job runs `npm ci`, `typecheck`, `test` and `build` in `site/`. Its `visual` job builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container.
+The site is built to `site/dist/` and served from GitHub Pages at `https://purge-or-keep.andrewconnell.com/`. None of its workflows is a required check, and none of them cuts a release: `release-please-config.json` excludes `site`.
 
-It is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. It never cuts a release: `release-please-config.json` excludes `site`. The facts test compares the page with the README and `action.yml`, so a change to either can fail it.
+### Workflows
+
+| Workflow | Runs on | Jobs |
+| --- | --- | --- |
+| `test-site.yml` | PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows), `README.md`, `action.yml` or the workflow, and by hand | `unit`: `npm ci`, `typecheck`, `test` and `build` in `site/`. `visual`: builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container. |
+| `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` or the workflow, and by hand | `build`: the same unit gate, then builds with `SITE_ANALYTICS=on` and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. `agent-checks`: calls `site-agent-checks.yml` against the live site. |
+| `site-agent-checks.yml` | Mondays 14:00 UTC, by hand (input `url`), and from `site-pages.yml` after each deploy | `readiness`: the IsItAgentReady scan. `afdocs`: the afdocs scan. Each writes its markdown report to the job summary and uploads its raw JSON as an artifact. |
+| `site-monitor.yml` | daily 13:17 UTC, and by hand | `check`: runs `site/tools/monitor.mts --issue` against the live site ([Site monitor](#site-monitor)). |
+
+`test-site.yml` is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. `site-pages.yml` runs the unit gate again before it deploys. The facts test compares the page with the README and `action.yml`, so a change to either can fail it.
+
+### Pages deploy
+
+- Only the `deploy` job writes. It gets `pages: write` and `id-token: write`, and every other job keeps the workflow's `contents: read`.
+- The `build` job installs without a dependency cache, so a poisoned cache cannot ship in the site.
+- The `pages` concurrency group runs one deployment at a time and never cancels one in progress.
+- The custom domain is a repository Pages setting, so `site/dist` carries no `CNAME` file. The one-time Pages setup is in [`build-code-release.md`](build-code-release.md#repository-settings-one-time-bootstrap).
+
+The post-deploy scan is a job in `site-pages.yml` that calls the reusable `site-agent-checks.yml`, not a `workflow_run` trigger. zizmor's `dangerous-triggers` audit reports every `workflow_run` workflow, and the reusable call scans only after a deployment the same run made, with read-only permissions.
 
 ### Visual baselines
 
@@ -111,14 +126,14 @@ The run uses `--update-snapshots=all`, which also rewrites baselines carrying su
 
 ### Agent scans
 
-The scans run from `site/scripts/` by hand. They need curl and jq, and `npx` fetches afdocs.
+The scans run from `site/scripts/` and need no install: curl and jq are on the runner, and `npx` fetches afdocs.
 
 | Script | Scanner | Output |
 | --- | --- | --- |
 | `verify-agent-readiness.sh [URL]` | [IsItAgentReady](https://isitagentready.com/) | level, every check by category, and what the next level requires (`agent-readiness/report.jq`) |
 | `verify-agent-friendly-docs.sh [URL] [afdocs flags]` | [afdocs](https://afdocs.dev/), pinned to 0.21.0 | grade, every check linked to the spec, section scores, failing pages and fixes (`agent-docs/report.jq`) |
 
-Both default to `https://purge-or-keep.andrewconnell.com/`, so pass a URL until the site is live. `JSON_OUT=<file>` keeps the readiness JSON, and `OUT_DIR=<dir>` keeps the afdocs JSON, the page list and the uncapped failing-pages list. The afdocs page list is every URL in the target's `sitemap.xml`, tagged by section (`agent-docs/build-pages.mts`), cut to an evenly spaced 50 when the sitemap is longer. Pass `--sampling` or `--urls` to let afdocs choose pages instead.
+Both default to the live site. `JSON_OUT=<file>` keeps the readiness JSON, and `OUT_DIR=<dir>` keeps the afdocs JSON, the page list and the uncapped failing-pages list. The afdocs page list is every URL in the target's `sitemap.xml`, tagged by section (`agent-docs/build-pages.mts`), cut to an evenly spaced 50 when the sitemap is longer. Pass `--sampling` or `--urls` to let afdocs choose pages instead.
 
 ```bash
 npm --prefix site run verify:agent-readiness
@@ -131,7 +146,20 @@ The report and page-list tests are `site/scripts/**/*.test.mts` on `node --test`
 
 ### Site monitor
 
-`site/tools/monitor.mts` checks that the live page and its agent files answer 200 directly, that `http://` redirects to the same host on `https://`, and that the certificate is trusted and expires more than 14 days out. Nothing runs it yet. Its logic is in `site/tools/monitor/lib.mts`, tested by `site/test/monitor.test.ts`.
+GitHub Pages issues and renews the custom domain's TLS certificate itself, and a renewal can fail silently, for example if the CNAME is ever proxied through Cloudflare. `site-monitor.yml` runs `site/tools/monitor.mts` once a day. It checks that:
+
+- `/`, `llms.txt`, `index.md`, `robots.txt` and `sitemap.xml` each answer 200 directly, not through a redirect
+- `http://` answers with a redirect to the same host on `https://`
+- the certificate is trusted and expires more than 14 days out
+
+Each check gets three attempts, 10 seconds apart. The report goes to the job summary. A failure fails the run and opens an issue titled "Product site check failed", labeled `type:bug`, or comments on the open one; the next passing run closes it with a comment. The job alone gets `issues: write`.
+
+The script runs straight from the checkout with no install. Its logic is in `site/tools/monitor/lib.mts`, tested by `site/test/monitor.test.ts`. Run it by hand, without touching the issue:
+
+```bash
+node site/tools/monitor.mts                     # the live site
+node site/tools/monitor.mts https://example.com/
+```
 
 ## Analytics
 
@@ -145,7 +173,7 @@ Ahrefs keys web analytics by registrable domain, so `ahrefsKey` is the same key 
 
 ### When the page carries analytics
 
-Only a build with `SITE_ANALYTICS=on` and a non-empty `ahrefsKey` emits anything: an empty value means not set. Only the Pages deploy will set it. A local build, `npm run dev`, the unit tests and the visual baselines carry no analytics at all.
+Only a build with `SITE_ANALYTICS=on` and a non-empty `ahrefsKey` emits anything: an empty value means not set. `site-pages.yml` is the only build that sets it. A local build, `npm run dev`, the unit tests and the visual baselines carry no analytics at all.
 
 The loader validates the `analytics` block on every build, on or off, so a bad value fails a pull request rather than the deploy. The footer note (`analytics.privacyNote`), and the same sentence at the end of `index.md`, appear only when analytics is on, so the page never describes analytics it does not run.
 

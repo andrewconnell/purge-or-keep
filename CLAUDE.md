@@ -40,7 +40,7 @@ dist/index.js      the bundle GitHub runs (committed; CI fails when stale)
 action.yml         the action's metadata (node24)
 examples/          the workflows the README shows
 scripts/           repo tooling and guard tests (.mts)
-site/              the product site, its own npm package, not deployed yet (docs/site.md)
+site/              the product site, its own npm package, deployed to GitHub Pages (docs/site.md)
 docs/              documentation, specs, and ADRs (docs/adrs/)
 .github/           workflows and composite actions
 .claude/           Claude Code settings, rules, and commands
@@ -74,7 +74,7 @@ The action is one release unit: component `purge-or-keep`, root `.`, tags `vX.Y.
 
 `exclude-paths` in the root package's `release-please-config.json` removes whole directories from the release. Exclusion is **directory-based only**: release-please matches a path prefix (`<path>/`), never file equality, so a root-level file like `README.md` or `CLAUDE.md` is NOT (and cannot be) path-excluded. What keeps a docs-only edit to those files from cutting a release is the **commit type** (`docs:` and `chore:` are hidden, so no release), not the exclude list. Don't add a bare filename to `exclude-paths` expecting it to work. The direction of causation matters: **the bump is decided by commit type; `exclude-paths` only subtracts.** A path being listed is not what causes a bump, and a `docs:` change under a listed path still bumps nothing.
 
-The repo deploys nothing and publishes nothing to npm. A release is a tag and a GitHub Release, and it moves the floating major tag (`v1`). `[skip ci]` is unusable on a release PR or commit — it would skip release-please's own release job.
+The only deployment is the product site: `site-pages.yml` publishes `site/` to GitHub Pages on pushes to `main` that touch it or the root `package.json`, so a release redeploys it with the new version. Nothing is published to npm. A release is a tag and a GitHub Release, and it moves the floating major tag (`v1`). `[skip ci]` is unusable on a release PR or commit — it would skip release-please's own release job.
 
 **A `pull-request-title-pattern` carries NO bracket group.** release-please re-parses its own generated title when the release PR merges, and that is how it recovers the version to tag. The parser shipped in every published `release-please-action` (v4 through v5) escapes only the **first** `[` and the **first** `]`. A second group compiles as a regex character class, the anchored pattern can never match, and the release train stalls **silently**: no tag, no GitHub release, the PR stuck on `autorelease: pending`, and every later run re-finds and re-fails on that same PR while still reporting `success`. This repo's pattern carries no bracket group at all: `chore: release${component} ${version}`, which renders as `chore: release 0.1.0` because the tag carries no component. A guard test round-trips the configured pattern through the shipped parser and fails the build if it regresses. Upstream fixed this on release-please `main`, but it is unreleased, so do not assume an action bump lifts the constraint.
 
@@ -88,7 +88,7 @@ Config lives in `release-please-config.json` + `.release-please-manifest.json`, 
 
 > See [`docs/build-code-release.md`](docs/build-code-release.md) for the flow as a diagram and the runbook.
 
-GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the product site in `site/`, which nothing deploys yet ([`docs/site.md`](docs/site.md)). The site's facts test compares the page with the README and `action.yml`, so a change to either may need one in `site/content/`.
+GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the product site in `site/`, `site-pages.yml` deploys it, `site-agent-checks.yml` scans it and `site-monitor.yml` checks it daily ([`docs/site.md`](docs/site.md#ci-deploy-and-scans)). The site's facts test compares the page with the README and `action.yml`, so a change to either may need one in `site/content/`.
 
 ### Action pins
 
