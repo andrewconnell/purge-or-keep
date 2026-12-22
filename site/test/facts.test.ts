@@ -161,6 +161,12 @@ describe("the site agrees with the repository", () => {
     ]);
   });
 
+  it("says any site generator works, and what a deploy without Hugo's logs must save", () => {
+    expect(content.howItWorks?.intro).toMatch(/Hugo, Astro, Eleventy, Jekyll or whatever you use/);
+    expect(content.howItWorks?.steps[0]?.text).toMatch(/^Your deploy step saves a list of the files it changed and deleted/);
+    expect(repo("action.yml")).toMatch(/^ {2}changed-files:$/m);
+  });
+
   it("shows the license the package declares", () => {
     expect(content.footer.license).toBe(pkg.license);
   });

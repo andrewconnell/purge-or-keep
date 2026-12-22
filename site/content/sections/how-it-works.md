@@ -1,12 +1,12 @@
 ---
 title: From deploy to purge, one file at a time
 navLabel: How it works
-intro: It runs after your deploy and reads what the deploy left behind.
+intro: Build your site with Hugo, Astro, Eleventy, Jekyll or whatever you use. Purge or Keep runs after your deploy and reads what the deploy left behind.
 ---
 
 ## Deploy and keep the record
 
-Your deploy step saves its `hugo deploy` logs, or a list of the files it changed and deleted.
+Your deploy step saves a list of the files it changed and deleted. With `hugo deploy`, its logs are enough.
 
 ## Turn files into URLs
 
