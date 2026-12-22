@@ -1,7 +1,7 @@
 ---
 title: Built to never leave a stale page quietly
 navLabel: Features
-intro: An unneeded full purge costs a cold cache. A missed URL leaves a stale page. It always picks the first mistake.
+intro: An unneeded full purge costs a cold cache. A missed URL leaves a stale page. When it can't be sure, it picks the first mistake.
 ---
 
 ## Purges everything when unsure {icon=shield}
@@ -18,7 +18,7 @@ Give it a list of changed and deleted paths. It can't check that list, so the pu
 
 ## Knows about query strings {icon=bolt}
 
-Cloudflare can keep a copy of a page for each query string. Say which case you have, and it clears those copies too.
+Cloudflare can keep a copy of a page for each query string. Say which case you have, and it purges those copies too. That part has not yet been proven on a live zone.
 
 ## Tells you why {icon=book}
 

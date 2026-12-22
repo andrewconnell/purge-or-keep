@@ -20,7 +20,7 @@ npm test                         # run the action's tests (Vitest, Node)
 npm run test:coverage            # the same, with the 100% coverage gate CI runs
 npm run test:hugo                # the tests that run the real hugo deploy (needs a withdeploy Hugo on PATH)
 npm run typecheck:scripts        # type-check scripts/**/*.mts (tsconfig.scripts.json, noEmit)
-npm run test:scripts             # node --test scripts/*.test.mts scripts/settings-names/*.test.mts (repo guards and tooling tests)
+npm run test:scripts             # node --test over the scripts/ and site/scripts/ tests (repo guards and tooling tests)
 npm run lint:workflows           # actionlint over .github/workflows and examples/
 npm run lint:workflows:security  # zizmor over .github/ at medium severity and above
 npm run actions:lock             # regenerate .github/workflows/actions.lock (gh actions-lock)

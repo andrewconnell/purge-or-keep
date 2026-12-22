@@ -1,6 +1,6 @@
 # Purge or Keep: purge only the Cloudflare URLs a deploy changed
 
-> Add the Purge or Keep GitHub Action to a static site's deploy workflow as a dry run, stop while the human creates the Cloudflare token, and open a pull request. Then hand the pull request back to the human to review and merge. Nothing in this runbook purges anything.
+> Add the Purge or Keep GitHub Action to a static site's deploy workflow as a dry run, stop while the human creates the Cloudflare token, and open a pull request. Then hand the pull request back to the human to review and merge. Nothing in this runbook purges anything. The action is on v0 while its trial runs, so inputs can still change.
 
 - [Product site]({{url}}index.md): what Purge or Keep is, in one page, as markdown.
 - [Setup guide for humans]({{repo}}#quick-start): the same steps, written for a person.
@@ -45,7 +45,7 @@ Require an authenticated `gh` and a workflow that deploys the site. If `git stat
 
 Pick a page that Cloudflare caches, and request it twice with one random value, then once with a different value. This only reads the page:
 
-```sh
+```bash
 url=https://example.com/about/
 x=$RANDOM$RANDOM
 for q in "$x" "$x" "${x}0"; do
@@ -60,6 +60,8 @@ done
 
 Any other result is no answer: run it again, or pick another page. `DYNAMIC` means Cloudflare does not cache that page. If you still have no answer, or Cache Rules keep some query parameters and drop others, use `varied`, which is safe either way.
 
+Tell the human two things about `varied`: it has not yet been proven on a live zone, and a deploy where the home page changes purges everything.
+
 ## Make the deploy step save its record
 
 Create a branch, then edit the deploy workflow:
@@ -71,7 +73,7 @@ git switch -c purge-or-keep
 - **Hugo:** if the site deploys with `hugo deploy`, change the deploy step to match [the Hugo example]({{repo}}/blob/main/examples/hugo.yml). It runs `--dryRun` immediately before each real deploy, and keeps both logs in one folder. Keep the site's own target names and `--maxDeletes` value.
 - **Any other tool:** make the deploy step write every changed **and deleted** path to a file, one per line, relative to the host root. [The rsync example]({{repo}}/blob/main/examples/changed-files.yml) shows one way. The action cannot check that list, so if the tool cannot report deleted files, stop and report it.
 
-Give the deploy step `id: deploy`, and make sure two deploys cannot run at once: `concurrency` with `cancel-in-progress: false`.
+Give the deploy step `id: deploy`. If it already has an `id`, keep that `id`, and use it in place of `deploy` in the new purge step. Do not change anything the old purge step reads, such as an `id`, an output or a job name. Then make sure two deploys cannot run at once: `concurrency` with `cancel-in-progress: false`.
 
 ## Add the purge step as a dry run
 
@@ -81,7 +83,7 @@ Find the commit of the release, to pin the action to it:
 gh api repos/andrewconnell/purge-or-keep/commits/{{version}} --jq .sha
 ```
 
-Add this step after the deploy step, in the same job. Replace `<release-sha>` with that commit, and set `base-urls` and `query-strings` to the values you found:
+Add this step after the deploy step, in the same job. If that job already has a purge step, put this one after it. If a separate job purges, still add the dry run to the deploy job, with `continue-on-error: true`, so that it cannot stop the other job. Replace `<release-sha>` with that commit, and set `base-urls` and `query-strings` to the values you found:
 
 ```yaml
 - name: Purge Cloudflare
@@ -127,6 +129,8 @@ git commit -m "Add Purge or Keep as a dry run"
 git push -u origin purge-or-keep
 gh pr create --fill
 ```
+
+If you also changed a deploy script outside `.github/workflows`, add that file before you commit.
 
 ## Hand back to the human
 

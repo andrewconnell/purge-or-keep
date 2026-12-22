@@ -21,8 +21,8 @@ interface Step {
 }
 
 /** Every fenced code block in a Markdown document, dedented. */
-function blocks(md: string): string[] {
-  return [...md.matchAll(/^( *)```\w*\n([\s\S]*?)^\1```/gm)].map((m) =>
+function blocks(md: string, language = "\\w*"): string[] {
+  return [...md.matchAll(new RegExp(`^( *)\`\`\`${language}\\n([\\s\\S]*?)^\\1\`\`\``, "gm"))].map((m) =>
     (m[2] ?? "")
       .split("\n")
       .map((l) => l.slice((m[1] ?? "").length))
@@ -75,6 +75,57 @@ describe("the site agrees with the repository", () => {
     for (const anchor of ["#hugo", "#any-other-site"]) expect(step).toContain(`(${content.product.repoUrl}${anchor})`);
   });
 
+  it("asks for the token permission the README asks for", () => {
+    const plain = (md: string) => md.replaceAll("**", "");
+    expect(plain(readme)).toContain("one permission, Zone → Cache Purge → Purge");
+    expect(plain(quickStart[0]?.text ?? "")).toContain("one permission, Zone → Cache Purge → Purge");
+    expect(plain(llms)).toContain("one permission, Zone → Cache Purge → Purge");
+  });
+
+  it("reads the query-string check the way the README does", () => {
+    const rows = [...readme.matchAll(/^\| `(HIT|MISS)` \| `(HIT|MISS)` \| `(varied|ignored)` \|$/gm)];
+    expect(rows).toHaveLength(2);
+    const step = quickStart.find((s) => s.code?.value.includes("curl"))?.text;
+    for (const [row, second, third, value] of rows) {
+      expect(llms).toContain(row);
+      expect(step).toContain(`\`${second}\` then \`${third}\`, use \`${value}\``);
+    }
+    expect(blocks(llms, "bash").some((b) => b.includes("$RANDOM"))).toBe(true);
+  });
+
+  it("purges everything after a failed deploy that wrote its own list", () => {
+    const other = purgeStep(readmeBlocks.find((b) => b.startsWith("- name: Deploy") && b.includes("changed-files:")) ?? "[]");
+    expect(other?.with?.["purge-everything"]).toBeDefined();
+    expect(llms).toContain(`\`purge-everything: ${String(other?.with?.["purge-everything"])}\``);
+    const step = quickStart.find((s) => s.code?.value.includes("hugo-logs:"))?.text;
+    expect(step).toContain(`copy [its purge step](${content.product.repoUrl}#any-other-site)`);
+  });
+
+  it("names the URLs the README says a changed page purges", () => {
+    const forms = readme.match(/A changed `a\/index\.html` purges (.+?)\. A changed/)?.[1]?.replaceAll("`/a", "`/about");
+    expect(forms).toBeDefined();
+    expect(content.howItWorks?.steps.map((i) => i.text).join("\n")).toContain(`A changed \`about/index.html\` becomes ${forms}`);
+  });
+
+  it("carries the README's warnings against stale pages into the quick start", () => {
+    const at = quickStart.findIndex((s) => s.code?.value.includes("uses:"));
+    expect(quickStart[at]?.text).toContain("every scheme and host");
+    expect(quickStart[at]?.text).toContain("Keep any purge step you already have");
+    expect(quickStart[at - 1]?.text).toContain("`cancel-in-progress: false`");
+    expect(quickStart[at + 1]?.text).toContain(`(${content.product.repoUrl}#what-it-cant-see)`);
+    expect(quickStart.map((s) => s.text).join("\n")).toContain("home page changes purges everything");
+  });
+
+  it("says a dry run needs no token, as the README does", () => {
+    for (const input of ["zone-id", "api-token"]) expect(readme).toMatch(new RegExp(`^\\| \`${input}\` .*Not needed with \`dry-run\``, "m"));
+    expect(all).toContain("A dry run needs no token");
+  });
+
+  it("states the trial and the unproven setting for as long as the README does", () => {
+    expect(all.includes("on v0 while its trial runs")).toBe(readme.includes("on v0 while its trial runs"));
+    expect(all.includes("not yet been proven on a live zone")).toBe(readme.includes("not yet been proven on a live zone"));
+  });
+
   it("mentions no command-line tool or npm package", () => {
     expect(all).not.toMatch(/\bnpx\b|npmjs/);
     expect(meta.software.npmUrl).toBeUndefined();
@@ -125,7 +176,9 @@ describe("llms.txt", () => {
     expect(llms).not.toMatch(/gh secret set \S+ --body/);
   });
 
-  it("keeps an existing purge step", () => {
+  it("keeps an existing purge step, and what that step reads", () => {
+    expect(llms).toContain("If it already has an `id`, keep that `id`");
+    expect(llms).toContain("Do not change anything the old purge step reads");
     expect(llms).toContain("Keep any purge step that is already there.");
   });
 
