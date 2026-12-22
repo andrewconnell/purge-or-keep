@@ -1,0 +1,91 @@
+name: Hugo canary
+
+# Runs the real-Hugo tests against the newest Hugo release once a week.
+# The action reads what `hugo deploy` changed from its logs, so a change
+# in Hugo's wording must be seen before users meet it. Users stay safe
+# meanwhile: a line the parser does not know purges everything.
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    name: Test against the latest Hugo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      hugo-version: ${{ steps.hugo.outputs.version }}
+      test-outcome: ${{ steps.test.outcome }}
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup build environment
+        uses: ./.github/actions/setup-build-env
+
+      - name: ⬇️  Install Hugo
+        id: hugo
+        uses: ./.github/actions/install-hugo
+        with:
+          version: latest
+
+      - name: 🧪  Run the Hugo tests
+        id: test
+        run: npm run test:hugo
+
+  # A job of its own, so the downloaded Hugo never runs beside a token
+  # that can write. Only a failed test step reports: a failed install or
+  # checkout says nothing about Hugo's output.
+  report:
+    name: Report the failure
+    needs: [canary]
+    if: always() && needs.canary.outputs.test-outcome == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: 💬  Open or comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HUGO_VERSION: ${{ needs.canary.outputs.hugo-version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Hugo ${HUGO_VERSION} changed its deploy output"
+          body="The Hugo tests failed against Hugo ${HUGO_VERSION}: ${RUN_URL}"
+          # search matches words, so keep only the exact title
+          number=$(gh issue list --state open --search "in:title \"$title\"" --limit 100 --json number,title \
+            | jq -r --arg title "$title" 'map(select(.title == $title)) | .[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --label type:bug
+          fi
+
+  # Never runs. gh actions-lock cannot follow a `./` action, so this
+  # job lists the remote actions this workflow's composite actions
+  # call, which puts them in actions.lock (ADR 0008).
+  # scripts/actions-lock-local-deps.test.mts keeps the refs in step.
+  lock-local-deps:
+    name: Lock composite action dependencies
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

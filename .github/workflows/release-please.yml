@@ -1,0 +1,83 @@
+name: Release Please
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+# Only the App token below writes. A PR opened with GITHUB_TOKEN gets
+# workflow runs that wait for approval and end as zero-job failures.
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Reconcile release PRs and cut releases
+    runs-on: ubuntu-latest
+    outputs:
+      release-created: ${{ steps.release.outputs.release_created }}
+      major: ${{ steps.release.outputs.major }}
+      sha: ${{ steps.release.outputs.sha }}
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: 🔑  Create the release-please App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CI_RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          # name the token's scopes rather than inherit whatever the App
+          # installation holds (ADR 0007). Request only what the App is
+          # granted (docs/build-code-release.md): contents for tags,
+          # releases and release branches; pull requests for the release
+          # PRs and their labels. Asking for anything more, e.g.
+          # issues, fails token creation outright.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 🔖  Run release-please
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # The floating major tag, `v<major>`, follows the newest release of that
+  # major version. Docs pin a full SHA instead; the tag is for people who
+  # choose to trade that pin for convenience.
+  move-major-tag:
+    name: Move the floating major tag
+    needs: release-please
+    if: needs.release-please.outputs.release-created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🔑  Create the release-please App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CI_RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: 🏷️  Point v${{ needs.release-please.outputs.major }} at the release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          MAJOR: ${{ needs.release-please.outputs.major }}
+          SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          ref="tags/v${MAJOR}"
+          if gh api "repos/${REPO}/git/ref/${ref}" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${REPO}/git/refs/${ref}" -f sha="${SHA}" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/${REPO}/git/refs" -f ref="refs/${ref}" -f sha="${SHA}" >/dev/null
+          fi
+          echo "v${MAJOR} -> ${SHA}"

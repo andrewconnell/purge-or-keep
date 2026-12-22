@@ -1,0 +1,65 @@
+# Any static site deployed with rsync, over SSH, from a Linux runner.
+#
+# Before using it: replace the build command, the server and folder,
+# example.com and <release-sha>, and set up the SSH key.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# two deploys at once would each see only part of what changed
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: ./build.sh # writes the site to public/
+
+      # set up the SSH key and known_hosts here
+
+      - name: Deploy
+        id: deploy
+        env:
+          SOURCE: public/
+          DESTINATION: deploy@server.example.com:/var/www/example.com/
+          CHANGED_FILES: ${{ runner.temp }}/changed-files.txt
+        run: |
+          set -euo pipefail
+          # other rsyncs, such as the one macOS ships, leave deleted files
+          # out of this output. The server needs GNU rsync too.
+          if [[ "$(rsync --version)" != "rsync "* ]]; then
+            echo "::error::this step needs GNU rsync"
+            exit 1
+          fi
+          # --checksum, and no --times: a fresh build has new timestamps
+          # on files whose content did not change. -L sends what a symlink
+          # points to, so every path the server serves is compared.
+          rsync -rLz --checksum --delete --8-bit-output --out-format='%o %n' \
+            "$SOURCE" "$DESTINATION" \
+            | sed -E 's/^(send|del\.) //' > "$CHANGED_FILES"
+          cat "$CHANGED_FILES"
+
+      - name: Purge Cloudflare
+        if: always() && steps.deploy.outcome != 'skipped'
+        uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+        with:
+          zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          base-urls: https://example.com
+          changed-files: ${{ runner.temp }}/changed-files.txt
+          # `varied` is safe either way; see "Query strings" in the README
+          query-strings: varied
+          # a deploy that did not finish leaves a list nothing can vouch for
+          purge-everything: ${{ steps.deploy.outcome != 'success' }}

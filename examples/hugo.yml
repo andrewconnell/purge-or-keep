@@ -1,0 +1,75 @@
+# One Hugo site, one deploy target, one job.
+#
+# Before using it: replace example.com, the target name (production, from
+# deployment.targets in your Hugo config) and <release-sha>, and give the
+# deploy step your storage provider's credentials.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# two deploys at once would each see only part of what changed
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # `hugo deploy` needs the withdeploy build of Hugo
+      - name: Install Hugo
+        env:
+          HUGO_VERSION: 0.169.0
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gohugoio/hugo/releases/download/v$HUGO_VERSION"
+          archive="hugo_withdeploy_${HUGO_VERSION}_linux-amd64.tar.gz"
+          curl -fsSLO "$base/$archive"
+          curl -fsSL "$base/hugo_${HUGO_VERSION}_checksums.txt" \
+            | grep " $archive\$" | sha256sum -c -
+          mkdir hugo-bin
+          tar -xzf "$archive" -C hugo-bin hugo
+          echo "$RUNNER_TEMP/hugo-bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: hugo --minify
+
+      - name: Deploy
+        id: deploy
+        env:
+          HUGO_LOGS: ${{ runner.temp }}/hugo-logs
+          # add your storage provider's credentials here
+        run: |
+          set -euo pipefail
+          mkdir -p "$HUGO_LOGS"
+          deploy() {
+            local target="$1" max_deletes="$2"
+            hugo deploy --target "$target" --maxDeletes "$max_deletes" --dryRun \
+              > "$HUGO_LOGS/$target.dryrun.log" 2>&1 \
+              || echo "::warning::hugo deploy --dryRun failed for $target; everything will be purged"
+            cat "$HUGO_LOGS/$target.dryrun.log"
+            hugo deploy --target "$target" --maxDeletes "$max_deletes" 2>&1 \
+              | tee "$HUGO_LOGS/$target.deploy.log"
+          }
+          deploy production 256
+
+      - name: Purge Cloudflare
+        if: always() && steps.deploy.outcome != 'skipped'
+        uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+        with:
+          zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          base-urls: https://example.com
+          hugo-logs: ${{ runner.temp }}/hugo-logs
+          # `varied` is safe either way; see "Query strings" in the README
+          query-strings: varied
