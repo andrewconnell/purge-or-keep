@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+.build/
+# the Action's bundle is the one build output git tracks (GitHub runs it)
+dist/*
+!dist/index.js
+*.log
+*.local.*
+.env
+.claude/worktrees/
+.superpowers/

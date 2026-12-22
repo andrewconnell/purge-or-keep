@@ -1,0 +1,47 @@
+{
+  "name": "purge-or-keep",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Purge what changed. Keep the rest. A GitHub Action for selective Cloudflare cache purges.",
+  "license": "MIT",
+  "author": "Andrew Connell",
+  "homepage": "https://github.com/andrewconnell/purge-or-keep#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/purge-or-keep.git"
+  },
+  "bugs": {
+    "url": "https://github.com/andrewconnell/purge-or-keep/issues"
+  },
+  "keywords": [
+    "cache-purge",
+    "cdn",
+    "cloudflare",
+    "github-action",
+    "hugo"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "build": "node scripts/bundle-action.mts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "test:scripts": "node --test scripts/*.test.mts scripts/settings-names/*.test.mts",
+    "lint:workflows": "actionlint -shellcheck= -ignore 'constant expression \"false\" in condition'",
+    "lint:workflows:security": "uvx zizmor@1.32.0 --min-severity medium .",
+    "actions:lock": "gh actions-lock --no-narrow --ignore-local-actions",
+    "actions:lock:verify": "gh actions-lock --no-narrow --ignore-local-actions --verify"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "0.28.2",
+    "js-yaml": "^5.6.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

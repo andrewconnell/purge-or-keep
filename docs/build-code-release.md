@@ -1,0 +1,208 @@
+# Build, code & release
+
+**This is the master reference for how a change gets from a pull request to a release.** It covers commit conventions, versioning, tests, skip markers, releasing, the one-time repository settings, and recovery from the failure modes a release train can fall into.
+
+Related docs: [`CLAUDE.md`](../CLAUDE.md) for architecture and commands, [`docs/adrs/`](adrs/) for the decisions behind all of it.
+
+## The whole flow
+
+Every push to `main` runs the tests and release-please. release-please works out whether a version should be cut. A release is a tag, a GitHub Release and a move of the floating major tag. Nothing is deployed, and nothing is published to npm.
+
+```mermaid
+flowchart TD
+    A["Open a PR<br/>Conventional Commit title"] --> B["version-advisor comments<br/>the predicted bump"]
+    B --> C["Squash-merge to main<br/>title becomes the commit"]
+    C --> D{"Is the title a<br/>bumping type?"}
+    D -->|"chore · docs · refactor<br/>style · test · ci · build"| E["No version change"]
+    D -->|"feat · fix · perf<br/>revert · !"| F["release-please opens or<br/>updates the release PR"]
+    F --> G["You merge the release PR"]
+    G --> H["release-please cuts the<br/>vX.Y.Z tag + GitHub Release"]
+    H --> I["move-major-tag points<br/>the major tag at the release"]
+```
+
+## 1. Code
+
+Conventional Commits.
+
+- Title is at most 50 characters, with no Gitmoji and no emoji: `build: add conventions and toolchain`
+- Body as bullets: short statements, lowercase first character, lines at most 72 characters
+- Footer trailers link work items: `closes #123` (task), `fixes #123` (bug), `related #123` (contributes to)
+
+The **title decides the version**, because merges are squashed and release-please reads the squash commit. The repo allows squash merges only, takes the squash title from the PR title, deletes the branch on merge, and gives workflows a read-only default token. A refactor that changes observable behavior must be titled `fix:` or `feat:`. Titled `refactor:`, it ships silently unversioned.
+
+## 2. Versioning
+
+The action is one release unit: component `purge-or-keep`, root `.`, tags `vX.Y.Z` with no component prefix, because `uses:` lines and the Marketplace expect that form. release-please runs in manifest mode, so there is one standing release PR. The manifest starts at `0.0.0`, and `initial-version` makes the first release `0.1.0` instead of release-please's default `1.0.0`.
+
+| Commit type | Bump |
+| --- | --- |
+| `feat` | minor |
+| `fix`, `perf`, `revert` | patch |
+| `!` suffix or `BREAKING CHANGE:` footer | major (minor before 1.0, through `bump-minor-pre-major`) |
+| `chore`, `docs`, `refactor`, `style`, `test`, `ci`, `build` | **none** |
+
+A commit set containing only non-bumping types produces **no release at all**, not a patch. v1.0.0 is cut deliberately (section 5), never by a breaking change landing before launch.
+
+**What counts toward the release** is decided by path, then filtered by commit type. `exclude-paths` in `release-please-config.json` removes whole directories from the release. The commit type decides the bump, and `exclude-paths` only subtracts: a path being listed is not what causes a bump, and a `docs:` change under a listed path still bumps nothing.
+
+Exclusion is **directory-prefix only**. release-please matches `<path>/`, never file equality, so a root-level file like `README.md` cannot be path-excluded. What keeps a docs-only edit to it from cutting a release is the commit type.
+
+Preview a bump locally:
+
+```bash
+node scripts/which-units.mts --base origin/main --head HEAD --title "fix: handle an empty file list"
+node scripts/which-units.mts --check-paths   # every configured path still exists
+node scripts/which-units.mts --pending --unit .   # bumping commits since the last vX.Y.Z tag
+```
+
+Use `origin/main`, not a local `main`. A stale local ref moves the merge-base and pulls unrelated commits into the diff.
+
+## 3. Tests
+
+Tests gate pull requests (ADR [0006](adrs/0006-tests-gate-prs.md)). Every PR and every push to `main` runs:
+
+| Workflow | Job (required check) | What it runs |
+| --- | --- | --- |
+| `test-scripts.yml` | `Run scripts/ unit tests` | `typecheck:scripts` and `test:scripts`: the repo guards and tooling tests |
+| `test-scripts.yml` | `Lint workflows with actionlint` | actionlint over `.github/workflows`, from a pinned, checksum-verified release |
+| `test-scripts.yml` | `Audit workflows with zizmor` | zizmor at medium severity and above |
+| `test-scripts.yml` | `Verify workflow lockfile` | `gh actions-lock --verify` |
+
+`version-advisor.yml` comments the predicted bump on every PR and fails when a change to versioned paths has a title that is not a Conventional Commit.
+
+The action's own tests arrive with the action, in `test-package.yml`, whose `package-tests` job then joins the required checks.
+
+## 4. Skip markers
+
+| Marker | Skips | Where it's valid |
+| --- | --- | --- |
+| `[skip ci]` | everything | Hand-written commits. **Never** on a release PR or commit: it would skip release-please's own release job, so no tag and no GitHub Release. |
+
+`[skip ci]` is the only skip marker.
+
+**A release PR title carries no bracket group:** `chore: release${component} ${version}`, which renders as `chore: release 0.1.0` because the tag carries no component. release-please re-parses its own generated title on merge to recover the version to tag, and the parser shipped in every published action (v4 to v5) escapes only the *first* `[` and `]`. A second group compiles as a regex character class and the anchored pattern can never match. `scripts/release-title-pattern.test.mts` round-trips the configured pattern through the shipped parser as a regression guard.
+
+## 5. Releasing
+
+When release-please creates a release, `move-major-tag` in `release-please.yml` points `v<major>` at the release commit, so `uses: andrewconnell/purge-or-keep@v1` follows the newest 1.x release. It uses the release-please App token with `contents: write`. Docs pin a full SHA.
+
+**v1.0.0 is gated.** It needs at least 14 days and 10 selective purges in production on v0.x with no difference found, one recorded manual proof against the real Cloudflare API, and the other conditions in the [design](superpowers/specs/purge-or-keep-design.md#order-of-work). A fix that changes which URLs are purged restarts the count.
+
+**The Marketplace** lists an action from a GitHub Release, under the `name:` in `action.yml`. A person lists it once, by editing a release on GitHub and selecting **Publish this Action to the GitHub Marketplace**. Later releases update the listing.
+
+**A forced version** comes from a `Release-As: X.Y.Z` footer in a squash commit's body. release-please opens the release PR at that version whatever the commit type. Use it only to force a version the commit types would not produce, as for v1.0.0.
+
+## 6. Runbook
+
+**Ship a change.** Open a PR with a Conventional Commit title, read the version-advisor comment, squash-merge, and if it bumped, merge the release PR that appears.
+
+**Check what merging the release PR would close.** release-please renders `related #N` trailers as `closes #N` in the release PR body. Before merging, run `gh pr view <n> --json closingIssuesReferences` so the merge does not close an issue that is not done.
+
+**Rotate the release-please App key.** Generate a new key on the App's settings page, run `gh secret set CI_RELEASE_PLEASE_APP_PRIVATE_KEY < key.pem`, then delete the old key.
+
+### Repository settings (one-time bootstrap)
+
+```bash
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+```
+
+1. Allow squash merges only, take the squash title from the PR, delete branches on merge, and turn off the wiki and projects.
+
+   ```bash
+   gh api -X PATCH repos/$REPO -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES -F delete_branch_on_merge=true -F has_wiki=false -F has_projects=false
+   ```
+
+1. Enable Actions, require SHA pinning for third-party actions, and limit the default token to read access.
+
+   ```bash
+   gh api -X PUT repos/$REPO/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
+   gh api -X PUT repos/$REPO/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
+   gh api -X PUT repos/$REPO/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors
+   gh api -X PUT repos/$REPO/actions/permissions/artifact-and-log-retention -F days=60
+   ```
+
+1. Enable secret scanning and push protection, then turn on private vulnerability reporting.
+
+   ```bash
+   gh api -X PATCH repos/$REPO --input - <<< '{"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}'
+   gh api -X PUT repos/$REPO/private-vulnerability-reporting
+   ```
+
+1. Create the `Lockdown main` ruleset on the default branch. The JSON body is pretty-printed here, and `--input -` reads it from the heredoc.
+
+   ```bash
+   gh api -X POST repos/$REPO/rulesets --input - <<'EOF'
+   {
+     "name": "Lockdown main",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": {
+       "ref_name": {
+         "include": ["~DEFAULT_BRANCH"],
+         "exclude": []
+       }
+     },
+     "bypass_actors": [
+       {
+         "actor_id": 5,
+         "actor_type": "RepositoryRole",
+         "bypass_mode": "always"
+       }
+     ],
+     "rules": [
+       { "type": "non_fast_forward" },
+       { "type": "required_signatures" },
+       {
+         "type": "pull_request",
+         "parameters": {
+           "required_approving_review_count": 0,
+           "dismiss_stale_reviews_on_push": false,
+           "require_code_owner_review": false,
+           "require_last_push_approval": false,
+           "required_review_thread_resolution": false,
+           "allowed_merge_methods": ["squash"]
+         }
+       },
+       {
+         "type": "required_status_checks",
+         "parameters": {
+           "strict_required_status_checks_policy": false,
+           "do_not_enforce_on_create": false,
+           "required_status_checks": [
+             { "context": "Run scripts/ unit tests" },
+             { "context": "Lint workflows with actionlint" },
+             { "context": "Audit workflows with zizmor" },
+             { "context": "Verify workflow lockfile" }
+           ]
+         }
+       }
+     ]
+   }
+   EOF
+   ```
+
+   > [!NOTE]
+   > Required checks match the job's display `name:`, not its job id. If a job in `test-scripts.yml` is renamed, update the ruleset in the same PR, or the check stays pending and blocks every merge. Add `package-tests` to the ruleset only once `test-package.yml` is on `main`, for the same reason.
+
+1. Install the release-please GitHub App on this repository by hand. Then set the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID` and the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
+
+1. Confirm the ruleset and the merge settings took effect.
+
+   ```bash
+   gh api repos/$REPO/rulesets
+   gh repo view $REPO --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge
+   ```
+
+## 7. Failure modes
+
+**A release train stalls silently.** Symptom: the release PR merged, `.release-please-manifest.json` and the changelog updated, but there is no git tag and no GitHub Release, the PR is stuck on `autorelease: pending`, and the workflow still reports `success`. Cause: release-please could not re-parse the merged PR's title, either through a title pattern with two bracket groups or through **hand-editing a release PR title before merging**. Don't retitle release PRs. Recovery: push the missing tag by hand on the merged release commit (`git tag vX.Y.Z <release-commit> && git push origin vX.Y.Z`), then create the GitHub Release for it (`gh release create vX.Y.Z --generate-notes`).
+
+**`which-units --pending` exits 2 with "could not verify tag".** The manifest names a version with no `vX.Y.Z` tag. This is expected before the first release, while the manifest says `0.0.0`. After it, cut or push the missing tag rather than guessing.
+
+**release-please fails at the token step.** The job authenticates as a GitHub App, so a failure at `Create the release-please App token` means the App or its settings are wrong, and no release PR or tag gets made until it is fixed. The App needs **Contents** and **Pull requests** read and write, must be installed on this repo, and its client ID and private key live in `CI_RELEASE_PLEASE_APP_CLIENT_ID` and `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`. The token step requests only those two scopes. Requesting a scope the App lacks fails token creation outright.
+
+## Reference
+
+- ADRs: [0006](adrs/0006-tests-gate-prs.md) (tests), [0007](adrs/0007-least-privilege-workflows-and-zizmor.md) (workflow security), [0008](adrs/0008-workflow-dependencies-are-locked-in-actions-lock.md) (lockfile)
+- Config: `release-please-config.json`, `.release-please-manifest.json`
+- Tooling: `scripts/which-units.mts`, `scripts/release-title-pattern.test.mts`
