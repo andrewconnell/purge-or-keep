@@ -106,10 +106,7 @@ footer:
   links:
     - "Purge or Keep on [GitHub]({{repo}})"
     - "[Setup guide]({{repo}}#quick-start)"
-    - "[What it can't see]({{repo}}#what-it-cant-see)"
     - "[Agent runbook: llms.txt](llms.txt)"
-    - "Built by agents: the [design]({{repo}}/blob/main/docs/superpowers/specs/purge-or-keep-design.md), [decisions]({{repo}}/blob/main/docs/adrs/README.md) and [CLAUDE.md]({{repo}}/blob/main/CLAUDE.md)"
-    - "Companion project: [Zonekeeper](https://zonekeeper.andrewconnell.com/)"
     - "[Security policy]({{repo}}/blob/main/SECURITY.md)"
     - "[License]({{repo}}/blob/main/LICENSE)"
 

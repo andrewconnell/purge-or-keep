@@ -198,7 +198,7 @@ describe("events wired to the page", () => {
     click(link((a) => a.href === "https://github.com/andrewconnell/purge-or-keep"));
     click(link((a) => a.href.startsWith("https://github.com/marketplace/")));
     click(link((a) => a.href.startsWith("https://www.npmjs.com/")));
-    click(link((a) => a.href === "https://zonekeeper.andrewconnell.com/"));
+    click(link((a) => a.href === "https://www.andrewconnell.com/"));
     click(link((a) => a.getAttribute("href") === "#quick-start"));
     expect(rec.calls).toEqual([
       ["site/open_llms_txt", {}],

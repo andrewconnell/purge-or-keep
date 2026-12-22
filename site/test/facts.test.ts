@@ -150,6 +150,17 @@ describe("the site agrees with the repository", () => {
     for (const anchor of anchors) expect(headings, anchor).toContain(anchor);
   });
 
+  it("links the same things in the footer as the Zonekeeper site", () => {
+    const repoUrl = content.product.repoUrl;
+    expect(content.footer.links).toEqual([
+      `Purge or Keep on [GitHub](${repoUrl})`,
+      `[Setup guide](${repoUrl}#quick-start)`,
+      "[Agent runbook: llms.txt](llms.txt)",
+      `[Security policy](${repoUrl}/blob/main/SECURITY.md)`,
+      `[License](${repoUrl}/blob/main/LICENSE)`,
+    ]);
+  });
+
   it("shows the license the package declares", () => {
     expect(content.footer.license).toBe(pkg.license);
   });
