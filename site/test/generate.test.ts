@@ -126,7 +126,7 @@ describe("JSON-LD", () => {
       screenshot: `${URL_}images/job-summary-light.png`,
     });
     expect(app.operatingSystem).toBe("GitHub Actions");
-    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep"]);
+    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep", "https://github.com/marketplace/actions/purge-or-keep-for-cloudflare"]);
   });
 
   it("lists the npm and Marketplace pages when the content has them", () => {
@@ -244,6 +244,12 @@ describe("index.md", () => {
     expect(out).toContain("Built by [A](https://a.example). Released under the MIT license.");
     expect(out).not.toContain("npm:");
     expect([...out.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual(["Links"]);
+  });
+
+  it("leaves the nofollow marker out of index.md", () => {
+    const out = renderMarkdown(site);
+    expect(out).toContain("[Hugo](https://gohugo.io/), [Astro](https://astro.build/)");
+    expect(out).not.toContain("{rel=");
   });
 
   it("shows a workflow line as YAML, and no install command", () => {

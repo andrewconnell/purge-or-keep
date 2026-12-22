@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 /**
  * Renders the inline Markdown subset that content fields allow:
  * `code`, **bold** and [label](https://url). Everything else is plain text.
+ * `{rel=nofollow}` right after a link adds nofollow to it.
  * No HTML is ever injected, so content cannot add markup or scripts.
  */
-const TOKEN = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)\s]+\))/g;
+const TOKEN = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)\s]+\)(?:\{rel=nofollow\})?)/g;
 
 export function InlineText({ text }: { text: string }) {
   const parts: ReactNode[] = [];
@@ -28,12 +29,12 @@ export function InlineText({ text }: { text: string }) {
         </strong>,
       );
     } else {
-      const [, label, href] = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token) ?? [];
+      const [, label, href, nofollow] = /^\[([^\]]+)\]\(([^)]+)\)(\{rel=nofollow\})?$/.exec(token) ?? [];
       parts.push(
         <a
           key={key}
           href={href}
-          {...(/^https?:\/\//.test(href ?? "") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          {...(/^https?:\/\//.test(href ?? "") ? { target: "_blank", rel: nofollow ? "nofollow noopener noreferrer" : "noopener noreferrer" } : {})}
           className="font-medium text-content underline decoration-accent decoration-2 underline-offset-4 hover:decoration-accent-hover">
           {label}
         </a>,

@@ -3,7 +3,7 @@
 The one-page product site for `purge-or-keep.andrewconnell.com` lives in [`site/`](../site/). It is its own npm package, separate from the action: TypeScript, Vite, React 19, Tailwind CSS v4, Vitest and Playwright. The page is prerendered to static HTML at build time and hydrated in the browser, so it reads fully without JavaScript. Nothing under `site/` is part of the action or cuts a release.
 
 > [!NOTE]
-> The site is not deployed yet. It goes live with v1.0.0, and the workflows that deploy, scan and monitor it are added then.
+> The site is not deployed yet. It goes live with v1.0.0, and the workflows that deploy, scan and monitor it are added then. List the action on the GitHub Marketplace first: the page links to its listing, which answers 404 until then.
 
 The template comes from the companion project, [Zonekeeper](https://github.com/andrewconnell/zonekeeper). Carry a fix to the template, not the content, to the other repo.
 
@@ -48,7 +48,7 @@ The build reads three environment variables:
 The loader validates everything and fails the build with the file and the path of the bad value: a missing field, a wrong type, an unknown key, an unknown icon, a missing image or an unknown placeholder.
 
 - Strings in `site.yml`, the section files and `llms.txt` can use `{{url}}`, `{{repo}}`, `{{npm}}`, `{{marketplace}}` and `{{version}}`. Single braces, such as `{owner}` in a `gh` command, are left alone.
-- Inline text accepts `code`, **bold** and `[links](https://example.com)`. Nothing else is parsed, and no HTML is ever injected.
+- Inline text accepts `code`, **bold** and `[links](https://example.com)`. `{rel=nofollow}` right after a link adds nofollow to it on the page. Nothing else is parsed, and no HTML is ever injected.
 - A section file is YAML front matter (`title`, optional `navLabel` and `intro`) and a body. `how-it-works.md` and `features.md` use `## Title` blocks with one paragraph each; a feature sets its icon with `{icon=shield}` after the title. `quick-start.md` uses `1.` list items, each one paragraph with an optional fenced code block indented four spaces.
 - Image widths and heights are read from the files. A light and dark pair must be the same size.
 - After changing the product name, tagline or description, redraw the social card with `npm run social-image` and commit `public/social.png`. It is deterministic: the same inputs give the same bytes.

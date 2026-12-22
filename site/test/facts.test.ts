@@ -153,7 +153,7 @@ describe("the site agrees with the repository", () => {
   it("links the same things in the footer as the Zonekeeper site", () => {
     const repoUrl = content.product.repoUrl;
     expect(content.footer.links).toEqual([
-      `Purge or Keep on [GitHub](${repoUrl})`,
+      `Purge or Keep on [GitHub](${repoUrl}) & [the Marketplace](${meta.software.marketplaceUrl})`,
       `[Setup guide](${repoUrl}#quick-start)`,
       "[Agent runbook: llms.txt](llms.txt)",
       `[Security policy](${repoUrl}/blob/main/SECURITY.md)`,
@@ -162,9 +162,16 @@ describe("the site agrees with the repository", () => {
   });
 
   it("says any site generator works, and what a deploy without Hugo's logs must save", () => {
-    expect(content.howItWorks?.intro).toMatch(/Hugo, Astro, Eleventy, Jekyll or whatever you use/);
+    expect(content.howItWorks?.intro).toContain(
+      "[Hugo](https://gohugo.io/){rel=nofollow}, [Astro](https://astro.build/){rel=nofollow}, [Eleventy](https://www.11ty.dev/){rel=nofollow}, [Jekyll](https://jekyllrb.com/){rel=nofollow} or whatever you use",
+    );
     expect(content.howItWorks?.steps[0]?.text).toMatch(/^Your deploy step saves a list of the files it changed and deleted/);
     expect(repo("action.yml")).toMatch(/^ {2}changed-files:$/m);
+  });
+
+  it("links the Marketplace page GitHub makes from the action's name", () => {
+    const { name } = parseYaml(repo("action.yml")) as { name: string };
+    expect(meta.software.marketplaceUrl).toBe(`https://github.com/marketplace/actions/${name.toLowerCase().replace(/\s+/g, "-")}`);
   });
 
   it("shows the license the package declares", () => {

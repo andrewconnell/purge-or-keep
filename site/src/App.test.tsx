@@ -66,6 +66,14 @@ describe("App", () => {
     expect(h1(renderToStaticMarkup(<App content={minimal} />))).not.toContain("inline-block");
   });
 
+  it("marks a link nofollow only when the content says so, and never shows the marker", () => {
+    const text = "[A](https://a.example/){rel=nofollow} and [B](https://b.example/)";
+    const html = renderToStaticMarkup(<App content={{ ...minimal, product: { ...minimal.product, description: text } }} />);
+    expect(html).toMatch(/href="https:\/\/a\.example\/"[^>]*rel="nofollow noopener noreferrer"/);
+    expect(html).toMatch(/href="https:\/\/b\.example\/"[^>]*rel="noopener noreferrer"/);
+    expect(html).not.toContain("{rel=");
+  });
+
   it("marks links that leave the site as external", () => {
     const html = renderToStaticMarkup(<App content={real} />);
     expect(html).toMatch(/href="https:\/\/github.com\/andrewconnell\/purge-or-keep" target="_blank" rel="noopener noreferrer"/);

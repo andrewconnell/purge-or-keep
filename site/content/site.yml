@@ -47,6 +47,9 @@ product:
 software:
   applicationCategory: DeveloperApplication
   operatingSystem: GitHub Actions
+  # answers 404 until the action is listed, so list it before the site
+  # goes live
+  marketplaceUrl: https://github.com/marketplace/actions/purge-or-keep-for-cloudflare
   license:
     label: MIT
     href: "{{repo}}/blob/main/LICENSE"
@@ -104,7 +107,7 @@ usedOn:
 
 footer:
   links:
-    - "Purge or Keep on [GitHub]({{repo}})"
+    - "Purge or Keep on [GitHub]({{repo}}) & [the Marketplace]({{marketplace}})"
     - "[Setup guide]({{repo}}#quick-start)"
     - "[Agent runbook: llms.txt](llms.txt)"
     - "[Security policy]({{repo}}/blob/main/SECURITY.md)"
