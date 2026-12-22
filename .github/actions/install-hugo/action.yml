@@ -1,0 +1,65 @@
+name: Install Hugo
+description: >-
+  Downloads the withdeploy Linux (amd64) build of Hugo from its GitHub
+  release, checks it against that release's checksums file and puts it
+  on PATH.
+
+inputs:
+  version:
+    description: A Hugo version number without the v, such as 0.169.0, or latest.
+    required: true
+
+outputs:
+  version:
+    description: The version number installed, with latest resolved.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: ⬇️  Download and verify Hugo
+      id: install
+      shell: bash
+      env:
+        # through env, never ${{ }} inside the script
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      # the one path written to GITHUB_PATH is a new folder this step
+      # makes, holding the file it has just checksum-verified
+      run: | # zizmor: ignore[github-env]
+        set -euo pipefail
+        version="$VERSION"
+        if [ "$version" = latest ]; then
+          tag=$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            https://api.github.com/repos/gohugoio/hugo/releases/latest \
+            | jq -er .tag_name)
+          version="${tag#v}"
+        fi
+        # checked before it reaches a URL or a file name
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::the Hugo version must be latest or a number such as 0.169.0"
+          exit 1
+        fi
+
+        base="https://github.com/gohugoio/hugo/releases/download/v${version}"
+        archive="hugo_withdeploy_${version}_linux-amd64.tar.gz"
+        dir=$(mktemp -d "$RUNNER_TEMP/hugo.XXXXXX")
+        curl -fsSL -o "$dir/$archive" "$base/$archive"
+        curl -fsSL -o "$dir/checksums.txt" "$base/hugo_${version}_checksums.txt"
+
+        awk -v name="$archive" '$2 == name' "$dir/checksums.txt" > "$dir/expected.txt"
+        if [ ! -s "$dir/expected.txt" ]; then
+          echo "::error::no checksum for $archive in the release's checksums file"
+          exit 1
+        fi
+        (cd "$dir" && sha256sum -c expected.txt)
+
+        tar -xzf "$dir/$archive" -C "$dir" hugo
+        echo "$dir" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: 🔎  Show the installed Hugo
+      shell: bash
+      run: hugo version

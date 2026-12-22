@@ -1,0 +1,74 @@
+name: Purge or Keep for Cloudflare
+description: Purge what your deploy changed. Keep the rest. When in doubt, purge.
+author: Andrew Connell
+
+inputs:
+  zone-id:
+    description: Cloudflare zone to purge. Not needed with dry-run.
+    required: true
+  api-token:
+    description: Cloudflare API token with only the Zone Cache Purge permission. Not needed with dry-run.
+    required: true
+  base-urls:
+    description: >-
+      Every scheme and host you serve, as in https://example.com, newline-
+      or comma-separated. No path, wildcard or user name.
+    required: true
+  hugo-logs:
+    description: >-
+      Folder of <target>.dryrun.log and <target>.deploy.log pairs from
+      hugo deploy. Set exactly one of hugo-logs and changed-files.
+    required: false
+    default: ''
+  changed-files:
+    description: >-
+      File listing the changed and deleted paths, one per line, relative
+      to the host root. Set exactly one of hugo-logs and changed-files.
+    required: false
+    default: ''
+  query-strings:
+    description: >-
+      ignored if the edge keeps one copy per path, varied if copies differ
+      by query string. Unset purges everything.
+    required: false
+    default: ''
+  index-document:
+    description: File a directory URL serves. Empty disables directory forms.
+    required: false
+    default: index.html
+  max-urls:
+    description: Above this many URLs and prefixes, purge everything.
+    required: false
+    default: '1500'
+  batch-size:
+    description: URLs per request, 500 at most, which needs Enterprise. Prefix requests never exceed 100.
+    required: false
+    default: '100'
+  purge-everything:
+    description: true skips planning and purges everything.
+    required: false
+    default: 'false'
+  dry-run:
+    description: true plans and reports without calling Cloudflare.
+    required: false
+    default: 'false'
+
+outputs:
+  mode:
+    description: The plan, one of urls, everything or none.
+  outcome:
+    description: >-
+      What happened, one of purged-urls, purged-everything,
+      nothing-to-purge, dry-run or failed.
+  url-count:
+    description: URLs in the selective plan, 0 unless mode is urls.
+  reason:
+    description: Why the plan is what it is, and why a selective purge fell back.
+
+runs:
+  using: node24
+  main: dist/index.js
+
+branding:
+  icon: filter
+  color: orange

@@ -1,0 +1,41 @@
+version: 2
+updates:
+  # Every action is pinned to a full commit SHA with its release tag in a
+  # trailing comment (`@<sha> # v7.0.1`); Dependabot bumps both together.
+  # The composite actions under .github/actions/ pin their own `uses:`,
+  # so they are listed alongside the workflows.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    # skip any release younger than a week, so a hijacked action tag is
+    # likely spotted and pulled before Dependabot proposes it (ADR 0007).
+    cooldown:
+      default-days: 7
+    # `ci:` is a hidden type for release-please, so these PRs never cut a
+    # release.
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # One package: the root package.json and package-lock.json are the
+  # only npm manifests, so the root directory is the only one to list.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # same week-long wait as the actions above, for the same reason
+    cooldown:
+      default-days: 7
+    # `build:` is a hidden type for release-please, so a dependency bump
+    # never cuts a release on its own.
+    commit-message:
+      prefix: build
+    groups:
+      dev-dependencies:
+        dependency-type: development

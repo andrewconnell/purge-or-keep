@@ -1,0 +1,181 @@
+name: Test package
+
+# Type-checks, builds and coverage-tests the action on the Node line
+# GitHub runs it on (ADR 0006), and runs the tests that need the real
+# Hugo. Runs on PRs so a coverage drop fails before merge, and on
+# pushes to main. It only tests: no credentials.
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  # not path-filtered, so `package-tests` reports on every PR and can
+  # be a required check
+  pull_request:
+    types: [opened, reopened, synchronize]
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'test/**'
+      - 'dist/**'
+      - 'action.yml'
+      - 'scripts/bundle-action.mts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'vitest.config.mts'
+      - 'vitest.hugo.config.mts'
+      - '.github/actions/install-hugo/**'
+      - '.nvmrc'
+      - '.github/workflows/test-package.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on Node 24
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: ⬇️  Install dependencies
+        run: npm ci
+
+      - name: 🔎  Type-check
+        run: npm run typecheck
+
+      - name: 🏗️  Build
+        run: npm run build
+
+      # GitHub runs the committed bundle, not the source: fail when it
+      # is stale (or missing) against the build that just ran
+      - name: 📦  Check the committed Action bundle
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --short -- dist
+            echo "::error file=dist/index.js::the committed bundle does not match a fresh build: run npm run build and commit dist"
+            exit 1
+          fi
+
+      # the committed action, as GitHub would run it: a dry run needs no
+      # credentials and calls nothing
+      - name: 📝  Write a changed-files list
+        run: echo 'a.css' > "$RUNNER_TEMP/changed-files.txt"
+
+      - name: 🚬  Smoke-test the Action
+        id: smoke
+        uses: ./
+        with:
+          # required by action.yml, but a dry run needs neither
+          zone-id: ''
+          api-token: ''
+          base-urls: https://example.com
+          changed-files: ${{ runner.temp }}/changed-files.txt
+          query-strings: ignored
+          dry-run: 'true'
+
+      - name: ✅  Check what the Action reported
+        env:
+          MODE: ${{ steps.smoke.outputs.mode }}
+          OUTCOME: ${{ steps.smoke.outputs.outcome }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          echo "mode=$MODE outcome=$OUTCOME attempt=$ATTEMPT"
+          # the Action purges everything on a re-run
+          expected=urls
+          [ "$ATTEMPT" = "1" ] || expected=everything
+          [ "$MODE" = "$expected" ] && [ "$OUTCOME" = "dry-run" ]
+
+      - name: 🧪  Run tests with coverage
+        run: npm run test:coverage
+
+      # skipped when the tests died before writing a report, so a crash
+      # fails once, not twice
+      - name: 📃  Generate coverage report
+        if: always() && hashFiles('.build/coverage/cobertura-coverage.xml') != ''
+        uses: irongut/CodeCoverageSummary@51cc3a756ddcd398d447c044c02cb6aa83fdae95 # v1.3.0
+        with:
+          filename: .build/coverage/cobertura-coverage.xml
+          format: markdown
+          indicators: true
+          output: file
+          thresholds: '80 90'
+
+      - name: 📃  Publish coverage results
+        if: always() && hashFiles('code-coverage-results.md') != ''
+        run: |
+          echo "## Coverage" >> "$GITHUB_STEP_SUMMARY"
+          cat code-coverage-results.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📦  Upload coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: .build/coverage/
+          if-no-files-found: ignore
+
+  # the parser reads Hugo's wording, so it is tested against the real
+  # thing. The version is pinned; hugo-canary.yml follows the latest.
+  test-hugo:
+    name: Test with real Hugo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: ⬇️  Install dependencies
+        run: npm ci
+
+      - name: ⬇️  Install Hugo
+        uses: ./.github/actions/install-hugo
+        with:
+          version: 0.169.0
+
+      - name: 🧪  Run the Hugo tests
+        run: npm run test:hugo
+
+  # one stable check name for the ruleset, whatever the test jobs are
+  # called
+  package-tests:
+    name: package-tests
+    needs: [test, test-hugo]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: ✅  Roll up package test results
+        env:
+          TEST: ${{ needs.test.result }}
+          TEST_HUGO: ${{ needs.test-hugo.result }}
+        run: |
+          echo "test=$TEST test-hugo=$TEST_HUGO"
+          for result in "$TEST" "$TEST_HUGO"; do
+            case "$result" in failure|cancelled) exit 1 ;; esac
+          done

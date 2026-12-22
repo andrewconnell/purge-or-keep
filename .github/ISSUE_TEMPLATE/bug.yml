@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Purge or Keep does not work as expected
+labels: [type:bug]
+
+body:
+- type: textarea
+  id: what-happened
+  attributes:
+    label: What happened
+    description: What you saw. Paste error messages, status codes or log lines as text, not screenshots.
+  validations:
+    required: true
+
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected behavior
+    description: What you expected to happen instead.
+  validations:
+    required: true
+
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: The smallest set of steps that shows the problem. Use `example.com` URLs. Leave out zone ids, tokens, origin hostnames and real deploy logs.
+    value: |
+      1. 
+      1. 
+      1. 
+  validations:
+    required: true
+
+- type: input
+  id: version
+  attributes:
+    label: Version
+    description: The Purge or Keep release tag (`vX.Y.Z`) or commit SHA your workflow uses.
+    placeholder: v0.1.0
+  validations:
+    required: true
+
+- type: dropdown
+  id: input
+  attributes:
+    label: Changed-file source
+    description: The input that tells the action what the deploy changed.
+    options:
+      - hugo-logs
+      - changed-files
+      - Neither (purge-everything)
+  validations:
+    required: true
