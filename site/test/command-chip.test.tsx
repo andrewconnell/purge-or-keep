@@ -21,6 +21,17 @@ describe("CommandChip", () => {
     expect(one).toContain("npx tool init");
   });
 
+  it("shows a snippet on one scrollable line, with no prompt sign", () => {
+    const snippet: CommandTab = { label: "Workflow", value: "uses: a/b@v1", kind: "snippet", copyLabel: "Copy workflow line" };
+    const { container, unmount } = mount(<CommandChip tabs={[snippet]} />);
+    const code = container.querySelector("code");
+    expect(code?.textContent).toBe("uses: a/b@v1");
+    expect(code?.getAttribute("tabindex")).toBe("0");
+    expect(code?.className).toContain("whitespace-nowrap");
+    expect(container.textContent).not.toContain("$");
+    unmount();
+  });
+
   it("switches tabs by click and by arrow, Home and End keys", () => {
     const { container, unmount } = mount(<CommandChip tabs={tabs} />);
     const tabEls = () => [...container.querySelectorAll('[role="tab"]')];

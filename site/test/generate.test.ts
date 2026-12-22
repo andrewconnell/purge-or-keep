@@ -244,6 +244,13 @@ describe("index.md", () => {
     expect([...out.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual(["Links"]);
   });
 
+  it("shows a workflow line as YAML, and no install command", () => {
+    const { installCommand: _, ...hero } = site.content.hero;
+    const out = renderMarkdown({ ...site, content: { ...site.content, hero: { ...hero, workflowLine: "uses: a/b@v1" } } });
+    expect(out).toContain("Add it to your workflow:\n\n```yaml\nuses: a/b@v1\n```");
+    expect(out).not.toContain("Install and start:");
+  });
+
   it("uses a longer fence when a snippet itself holds a fence", () => {
     const withFence: SiteData = { ...site, content: { ...site.content, hero: { ...site.content.hero, installCommand: "echo ```" } } };
     expect(renderMarkdown(withFence)).toContain("````bash\necho ```\n````");

@@ -64,6 +64,12 @@ export interface Hero {
    * When `agent` is also set, the chip gets two tabs: the command and the agent prompt.
    */
   installCommand?: string;
+  /**
+   * Optional workflow line, such as "uses: owner/action@v1", for a product
+   * with no command to run. It takes the install command's place in the
+   * chip; set one of the two, not both.
+   */
+  workflowLine?: string;
 }
 
 export interface HeroAction extends Link {

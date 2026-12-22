@@ -6,8 +6,8 @@ export interface CommandTab {
   /** Tab label, such as "Terminal" or "Agent". */
   label: string;
   value: string;
-  /** "command" stays on one line and scrolls; "prompt" wraps like prose. */
-  kind: "command" | "prompt";
+  /** "command" and "snippet" stay on one line and scroll, and a command shows a "$"; "prompt" wraps like prose. */
+  kind: "command" | "snippet" | "prompt";
   /** Copy button label for screen readers. */
   copyLabel: string;
   /** The analytics event a successful copy sends. */
@@ -15,19 +15,19 @@ export interface CommandTab {
 }
 
 function Chip({ tab }: { tab: CommandTab }) {
-  const isCommand = tab.kind === "command";
+  const oneLine = tab.kind !== "prompt";
   return (
     <div className="flex items-start rounded-xl border border-border-strong bg-card py-1 pr-1 pl-4 text-left">
-      {isCommand && (
+      {tab.kind === "command" && (
         <span aria-hidden="true" data-markdown-ignore="" className="mt-2 mr-3 shrink-0 font-mono text-sm leading-6 text-muted select-none">
           $
         </span>
       )}
       <code
-        // a long command scrolls sideways, so keyboard users must be able to reach it
-        {...(isCommand ? { tabIndex: 0 } : {})}
+        // a long line scrolls sideways, so keyboard users must be able to reach it
+        {...(oneLine ? { tabIndex: 0 } : {})}
         className={`min-w-0 flex-1 py-2 font-mono text-sm leading-6 text-content ${
-          isCommand ? "overflow-x-auto whitespace-nowrap [scrollbar-width:none]" : "whitespace-normal wrap-anywhere"
+          oneLine ? "overflow-x-auto whitespace-nowrap [scrollbar-width:none]" : "whitespace-normal wrap-anywhere"
         }`}
       >
         {tab.value}

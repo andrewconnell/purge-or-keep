@@ -43,6 +43,7 @@ export function renderMarkdown({ content, meta }: SiteData): string {
   const actions = hero.actions.map((a) => `- [${a.label}](${url(a.href)})`);
   out.push(actions.join("\n"));
   if (hero.installCommand) out.push(`Install and start:\n\n${fence(hero.installCommand, "bash")}`);
+  if (hero.workflowLine) out.push(`Add it to your workflow:\n\n${fence(hero.workflowLine, "yaml")}`);
 
   if (screenshot) {
     out.push(`![${screenshot.image.alt}](${url(screenshot.image.src)})`);

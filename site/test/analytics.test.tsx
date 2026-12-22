@@ -143,6 +143,16 @@ describe("events wired to the page", () => {
     unmount();
   });
 
+  it("copying the workflow line sends site/copy_workflow_line", async () => {
+    const { content } = realSite();
+    const { installCommand: _, ...hero } = content.hero;
+    const { container, unmount } = mount(<App content={{ ...content, hero: { ...hero, workflowLine: "uses: a/b@v1" } }} />);
+    click(container.querySelector('button[aria-label="Copy workflow line"]'));
+    await flush();
+    expect(rec.calls).toEqual([["site/copy_workflow_line", {}]]);
+    unmount();
+  });
+
   it("copying the agent prompt, from the hero tab or the card, sends site/copy_agent_prompt", async () => {
     const { content } = realSite();
     const { container, unmount } = mount(<App content={content} />);

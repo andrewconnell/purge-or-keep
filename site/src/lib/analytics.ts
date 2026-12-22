@@ -9,6 +9,7 @@ import type { Analytics } from "../content/types";
 
 export const EVENTS = [
   "site/copy_install_command",
+  "site/copy_workflow_line",
   "site/copy_agent_prompt",
   "site/open_llms_txt",
   "site/outbound_click",

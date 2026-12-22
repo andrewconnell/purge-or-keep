@@ -83,6 +83,14 @@ describe("loadSite optional parts", () => {
     expect(content.usedOn).toBeUndefined();
   });
 
+  it("reads a workflow line, with its placeholders filled", () => {
+    const c = contentCopy();
+    c.edit("content/site.yml", /^ {2}(?:installCommand|workflowLine): .*$/m, '  workflowLine: "uses: a/b@{{version}}"');
+    const { hero } = loadSite({ root: c.root }).content;
+    expect(hero.workflowLine).toBe("uses: a/b@v1.2.3");
+    expect(hero.installCommand).toBeUndefined();
+  });
+
   it("accepts a used-on title, site logos, a product logo and an svg image", () => {
     const c = contentCopy();
     c.write("content/images/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24"/>');
@@ -114,6 +122,7 @@ describe("loadSite rejects bad content with a clear message", () => {
     ["a bad content signal", (c) => c.edit("content/site.yml", 'contentSignal: "search=yes, ai-input=yes, ai-train=no"', 'contentSignal: "train please"'), /contentSignal "train please" must look like/],
     ["a bad twitter handle", (c) => c.edit("content/site.yml", '"@andrewconnell_"', "andrewconnell_"), /author.twitter "andrewconnell_" must be an @handle/],
     ["both version and versionFrom", (c) => c.edit("content/site.yml", "versionFrom: ../package.json", "versionFrom: ../package.json\n  version: v1.0.0"), /set version or versionFrom, not both/],
+    ["both an install command and a workflow line", (c) => c.edit("content/site.yml", /^ {2}(?:installCommand|workflowLine): .*$/m, '  installCommand: npx tool\n  workflowLine: "uses: a/b@v1"'), /hero set installCommand or workflowLine, not both/],
     ["a versionFrom file that is missing", (c) => c.edit("content/site.yml", "versionFrom: ../package.json", "versionFrom: ../nope.json"), /versionFrom: ..\/nope.json does not exist/],
     ["a non-list keyword field", (c) => c.edit("content/site.yml", /^keywords: .*$/m, "keywords: dns"), /keywords must be a list/],
     ["an empty keyword", (c) => c.edit("content/site.yml", /^keywords: .*$/m, 'keywords: [""]'), /keywords\[0\] must be a non-empty string/],

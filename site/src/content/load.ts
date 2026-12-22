@@ -255,7 +255,7 @@ export function loadSite({ root, version: versionOverride, analytics: analyticsO
   // Pass 2: everything, placeholders filled.
   const top = r.obj(parseYaml(fillPlaceholders(raw, values, file)), "", Object.keys(top0));
   const product1 = r.obj(top.product, "product", Object.keys(product0));
-  const hero1 = r.obj(top.hero, "hero", ["announcement", "actions", "installCommand"]);
+  const hero1 = r.obj(top.hero, "hero", ["announcement", "actions", "installCommand", "workflowLine"]);
   const actions = r.list(hero1, "actions", "hero").map((a, i): HeroAction => {
     const p = `hero.actions[${i}]`;
     const o = r.obj(a, p, ["label", "href", "icon"]);
@@ -263,6 +263,8 @@ export function loadSite({ root, version: versionOverride, analytics: analyticsO
     return o.icon === undefined ? link : { ...link, icon: r.icon(o.icon, `${p}.icon`) };
   }) as [HeroAction, ...HeroAction[]];
   const installCommand = r.optStr(hero1, "installCommand", "hero");
+  const workflowLine = r.optStr(hero1, "workflowLine", "hero");
+  if (installCommand && workflowLine) r.fail("hero", "set installCommand or workflowLine, not both");
 
   let agent: AgentRunbook | undefined;
   if (top.agent !== undefined) {
@@ -316,6 +318,7 @@ export function loadSite({ root, version: versionOverride, analytics: analyticsO
       ...(hero1.announcement !== undefined ? { announcement: r.link(hero1.announcement, "hero.announcement") } : {}),
       actions,
       ...(installCommand ? { installCommand } : {}),
+      ...(workflowLine ? { workflowLine } : {}),
     },
     ...(agent ? { agent } : {}),
     ...(screenshot ? { screenshot } : {}),

@@ -32,6 +32,8 @@ export function Hero({ product, hero, agent }: HeroProps) {
   const tabs: CommandTab[] = [];
   if (hero.installCommand)
     tabs.push({ label: "Terminal", value: hero.installCommand, kind: "command", copyLabel: "Copy install command", event: "site/copy_install_command" });
+  if (hero.workflowLine)
+    tabs.push({ label: "Workflow", value: hero.workflowLine, kind: "snippet", copyLabel: "Copy workflow line", event: "site/copy_workflow_line" });
   if (agent) tabs.push({ label: "Agent", value: agent.prompt, kind: "prompt", copyLabel: "Copy agent prompt", event: "site/copy_agent_prompt" });
 
   return (
