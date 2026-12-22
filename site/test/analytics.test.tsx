@@ -19,7 +19,7 @@ import { mount, stubMatchMedia } from "./dom";
 import { realSite } from "./helpers";
 
 type Call = [EventName, EventProps];
-const PAGE = "https://zonekeeper.andrewconnell.com/";
+const PAGE = "https://purge-or-keep.andrewconnell.com/";
 
 /** A sink that records every call. */
 function recorder(): { calls: Call[]; sink: { track: (n: EventName, p: EventProps) => void } } {
@@ -79,9 +79,9 @@ describe("linkEvent", () => {
   const cases: [string, Call | undefined][] = [
     ["llms.txt", ["site/open_llms_txt", {}]],
     [`${PAGE}llms.txt`, ["site/open_llms_txt", {}]],
-    ["https://github.com/andrewconnell/zonekeeper", ["site/outbound_click", { host: "github.com", target: "github" }]],
-    ["https://github.com/marketplace/actions/zonekeeper-dns-for-cloudflare", ["site/outbound_click", { host: "github.com", target: "marketplace" }]],
-    ["https://www.npmjs.com/package/@andrewconnell/zonekeeper", ["site/outbound_click", { host: "www.npmjs.com", target: "npm" }]],
+    ["https://github.com/andrewconnell/purge-or-keep", ["site/outbound_click", { host: "github.com", target: "github" }]],
+    ["https://github.com/marketplace/actions/purge-or-keep-for-cloudflare", ["site/outbound_click", { host: "github.com", target: "marketplace" }]],
+    ["https://www.npmjs.com/package/example", ["site/outbound_click", { host: "www.npmjs.com", target: "npm" }]],
     ["#quick-start", undefined],
     ["index.md", undefined],
     ["https://www.andrewconnell.com/", undefined],
@@ -135,8 +135,10 @@ describe("events wired to the page", () => {
   const flush = () => act(async () => {});
   const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
 
-  it("copying the install command sends site/copy_install_command", async () => {
-    const { container, unmount } = mount(<App content={realSite().content} />);
+  it("copying an install command sends site/copy_install_command", async () => {
+    const { content } = realSite();
+    const { workflowLine: _, ...hero } = content.hero;
+    const { container, unmount } = mount(<App content={{ ...content, hero: { ...hero, installCommand: "npx tool" } }} />);
     click(container.querySelector('button[aria-label="Copy install command"]'));
     await flush();
     expect(rec.calls).toEqual([["site/copy_install_command", {}]]);
@@ -145,8 +147,7 @@ describe("events wired to the page", () => {
 
   it("copying the workflow line sends site/copy_workflow_line", async () => {
     const { content } = realSite();
-    const { installCommand: _, ...hero } = content.hero;
-    const { container, unmount } = mount(<App content={{ ...content, hero: { ...hero, workflowLine: "uses: a/b@v1" } }} />);
+    const { container, unmount } = mount(<App content={content} />);
     click(container.querySelector('button[aria-label="Copy workflow line"]'));
     await flush();
     expect(rec.calls).toEqual([["site/copy_workflow_line", {}]]);
@@ -172,7 +173,7 @@ describe("events wired to the page", () => {
     click(container.querySelector('button[aria-label="Copy bash snippet"]'));
     await flush();
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("denied"); } }, configurable: true });
-    click(container.querySelector('button[aria-label="Copy install command"]'));
+    click(container.querySelector('button[aria-label="Copy workflow line"]'));
     await flush();
     expect(rec.calls).toEqual([]);
     unmount();
@@ -187,15 +188,17 @@ describe("events wired to the page", () => {
   });
 
   it("links to llms.txt, GitHub, the Marketplace and npm send their events; others send none", () => {
-    const { container, unmount } = mount(<App content={realSite().content} />);
+    const { content } = realSite();
+    const links = [...content.footer.links, "[Marketplace](https://github.com/marketplace/actions/x) and [npm](https://www.npmjs.com/package/x)"];
+    const { container, unmount } = mount(<App content={{ ...content, footer: { ...content.footer, links } }} />);
     // keep happy-dom from navigating
     container.addEventListener("click", (e) => e.preventDefault());
     const link = (pred: (a: HTMLAnchorElement) => boolean) => [...container.querySelectorAll("a")].find(pred);
     click(link((a) => a.getAttribute("href") === "llms.txt"));
-    click(link((a) => a.href === "https://github.com/andrewconnell/zonekeeper"));
+    click(link((a) => a.href === "https://github.com/andrewconnell/purge-or-keep"));
     click(link((a) => a.href.startsWith("https://github.com/marketplace/")));
     click(link((a) => a.href.startsWith("https://www.npmjs.com/")));
-    click(link((a) => a.href === "https://www.voitanos.io/"));
+    click(link((a) => a.href === "https://zonekeeper.andrewconnell.com/"));
     click(link((a) => a.getAttribute("href") === "#quick-start"));
     expect(rec.calls).toEqual([
       ["site/open_llms_txt", {}],

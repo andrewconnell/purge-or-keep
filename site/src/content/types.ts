@@ -163,7 +163,7 @@ export interface UsedOnSite {
 export interface Footer {
   /**
    * Footer link list. Each item is inline Markdown, so an item can carry context
-   * around its links: "Zonekeeper on [npmjs.org](https://…)".
+   * around its links: "Our tool on [GitHub](https://…)".
    */
   links: string[];
   /** "Built by …" credit. */
@@ -179,7 +179,7 @@ export interface Link {
 }
 
 export interface ImageAsset {
-  /** Path relative to the site root, such as "images/zonekeeper/plan.png". */
+  /** Path relative to the site root, such as "images/plan.png". */
   src: string;
   /** Optional variant for the dark theme. */
   srcDark?: string;

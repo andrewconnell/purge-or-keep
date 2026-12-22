@@ -1,29 +1,29 @@
 ---
-title: Built to not break your mail
+title: Built to never leave a stale page quietly
 navLabel: Features
-intro: Zonekeeper starts with every record protected and changes only what you hand it.
+intro: An unneeded full purge costs a cold cache. A missed URL leaves a stale page. It always picks the first mistake.
 ---
 
-## Managed, protected or undeclared {icon=layers}
+## Purges everything when unsure {icon=shield}
 
-Every record is managed, protected, undeclared or Cloudflare-owned, and Zonekeeper only ever writes managed records.
+A log it doesn't recognize or a purge request that fails means a full purge. If that fails too, the job fails.
 
-## No deletion by omission {icon=shield}
+## Checks Hugo's own log {icon=radar}
 
-Removing a line deletes nothing. A record goes away only when its declaration says `state: absent`.
+It takes the file list from a dry run, and trusts it only when the real deploy's counts agree.
 
-## Apply what you reviewed {icon=merge}
+## Works with other deploy tools {icon=layers}
 
-The merge applies the plan from the pull request comment. A fingerprint check stops any other plan.
+Give it a list of changed and deleted paths. It can't check that list, so the purge is only as good as the list.
 
-## Drift becomes an issue {icon=radar}
+## Knows about query strings {icon=bolt}
 
-A daily run keeps one open issue per zone that differs from its file, and closes it when the zone is clean.
+Cloudflare can keep a copy of a page for each query string. Say which case you have, and it clears those copies too.
 
-## Start from your live zone {icon=download}
+## Tells you why {icon=book}
 
-`init` imports the existing zone with every record protected, so day one matches what Cloudflare serves.
+Every run reports its plan and its reason, and a full purge you didn't ask for adds a warning.
 
-## One package, CLI and Action {icon=terminal}
+## One narrow token {icon=lock}
 
-Run it on your machine or in GitHub Actions. Both ship in the same npm package.
+The token needs one permission, Cache Purge, on one zone. A dry run needs no token.

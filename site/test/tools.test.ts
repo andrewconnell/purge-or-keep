@@ -90,7 +90,7 @@ describe("entry-server", () => {
   it("renders the page for prerendering", () => {
     const html = render(realSite().content);
     expect(html).toContain('id="hero-title"');
-    expect(html).toContain("DNS-as-code");
+    expect(html).toContain("Purge what changed.");
   });
 });
 

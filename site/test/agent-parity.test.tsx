@@ -14,11 +14,6 @@ describe("llms.txt links", () => {
     expect(sameOrigin.length).toBeGreaterThan(0);
     for (const href of sameOrigin) expect(href).toMatch(/\.(md|txt)$/);
   });
-
-  it("leave out npmjs.com, which answers bots with 403", () => {
-    expect(links.filter((href) => href.includes("npmjs.com"))).toEqual([]);
-    expect(llms).toContain("`@andrewconnell/zonekeeper`");
-  });
 });
 
 describe("page text an HTML-to-markdown converter sees", () => {
@@ -30,8 +25,8 @@ describe("page text an HTML-to-markdown converter sees", () => {
     expect(text(h1)).toBe(`${content.product.name}: ${content.product.tagline}`);
   });
 
-  it("marks the hero buttons and the prompt glyph as chrome", () => {
+  it("marks the hero buttons as chrome, and shows no prompt glyph", () => {
     expect(html).toMatch(/<div[^>]*data-markdown-ignore[^>]*>(?:(?!<\/div>)[\s\S])*Read the setup guide/);
-    expect(html).toMatch(/<span[^>]*data-markdown-ignore[^>]*>\s*\$\s*<\/span>/);
+    expect(html).not.toMatch(/<span[^>]*data-markdown-ignore[^>]*>\s*\$\s*<\/span>/);
   });
 });

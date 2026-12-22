@@ -1,41 +1,43 @@
 ---
 title: Quick start
-intro: You need a repo you admin, a Cloudflare zone, the GitHub CLI and Node.js 22.18 or later. Nothing in these steps can change the zone.
+intro: You need a site on a Cloudflare zone, a GitHub Actions workflow that deploys it, and the GitHub CLI. The dry run purges nothing.
 docsLink:
   label: Read the full docs
   href: "{{repo}}#readme"
 ---
 
-1. In Cloudflare, create two custom API tokens limited to your zone: one with **DNS Read**, one with **DNS Edit**.
-
-1. In the root of your repo, paste the read token at the prompt and run `init`. It writes the zone file with every record protected, and the workflow.
+1. In Cloudflare, create a custom API token with one permission, **Zone → Cache Purge → Purge**, limited to your zone. Store it and the zone ID as secrets. Each command prompts for the value.
 
     ```bash
-    printf 'Cloudflare read token: '; read -rs ZONEKEEPER_DEFAULT_READ; echo; export ZONEKEEPER_DEFAULT_READ
-    npx @andrewconnell/zonekeeper init example.com
+    gh secret set CLOUDFLARE_PURGE_TOKEN
+    gh secret set CLOUDFLARE_ZONE_ID
     ```
 
-1. Store the edit token in a `zonekeeper-apply` environment that only `main` can use, and the read token as a repository secret.
+1. Check whether your edge keeps a copy for each query string. If the second and third results are `HIT` then `MISS`, use `varied`. If they are `HIT` then `HIT`, use `ignored`.
 
     ```bash
-    gh api -X PUT 'repos/{owner}/{repo}/environments/zonekeeper-apply' -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
-    gh api -X POST 'repos/{owner}/{repo}/environments/zonekeeper-apply/deployment-branch-policies' -f name=main
-    gh secret set ZONEKEEPER_DEFAULT_EDIT --env zonekeeper-apply
-    gh secret set ZONEKEEPER_DEFAULT_READ
+    url=https://example.com/about/
+    x=$RANDOM$RANDOM
+    for q in "$x" "$x" "${x}0"; do
+      curl -s -o /dev/null -D - "$url?x=$q" | grep -i '^cf-cache-status'
+    done
     ```
 
-1. Commit both files on a branch and open a pull request. The plan reads **No managed changes**, so merging writes nothing.
+1. Make your deploy step save its record: copy the deploy step for [Hugo]({{repo}}#hugo) or for [any other site]({{repo}}#any-other-site). Without that record, every run purges everything.
 
-    ```bash
-    git switch -c zonekeeper
-    git add zones .github/workflows/zonekeeper.yml
-    git commit -m "Track example.com DNS with Zonekeeper"
-    git push -u origin zonekeeper
-    gh pr create --fill
+1. Add the purge step after it. This one reads Hugo's logs, and `dry-run` makes it report without purging.
+
+    ```yaml
+    - name: Purge Cloudflare
+      if: always() && steps.deploy.outcome != 'skipped'
+      uses: andrewconnell/purge-or-keep@{{version}}
+      with:
+        zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        base-urls: https://example.com
+        hugo-logs: ${{ runner.temp }}/hugo-logs
+        query-strings: varied
+        dry-run: true
     ```
 
-1. Hand records over a few at a time, then change a managed record in a pull request and merge to apply it.
-
-    ```bash
-    npx @andrewconnell/zonekeeper promote example.com --name www --type CNAME
-    ```
+1. Push, and read the job summary of a few deploys. Then remove `dry-run: true` and your old purge step, and pin the action to the release's commit SHA.

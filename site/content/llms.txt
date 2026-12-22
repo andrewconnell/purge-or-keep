@@ -1,134 +1,137 @@
-# Zonekeeper: put a Cloudflare zone under DNS-as-code without changing it
+# Purge or Keep: purge only the Cloudflare URLs a deploy changed
 
-> Import a live Cloudflare zone into a YAML file with every record protected, add the Zonekeeper GitHub Action, store its two tokens as GitHub secrets, and open a pull request whose plan reads "No managed changes". Then hand the pull request back to the human to review and merge. Nothing in this runbook writes to DNS.
+> Add the Purge or Keep GitHub Action to a static site's deploy workflow as a dry run, stop while the human creates the Cloudflare token, and open a pull request. Then hand the pull request back to the human to review and merge. Nothing in this runbook purges anything.
 
-- [Product site]({{url}}index.md): what Zonekeeper is, in one page, as markdown.
-- [Setup guide for humans]({{repo}}#quick-start): the same steps, written for a person at a terminal.
-- [Zonekeeper source]({{repo}}): the CLI, the GitHub Action, and the README.
-- [Zone file reference]({{repo}}/blob/main/docs/zone-file-reference.md): every key a zone file accepts.
-- [Security model]({{repo}}/blob/main/docs/security-model.md): which job holds which token, and the fingerprint check.
-- [Recipes]({{repo}}/blob/main/docs/recipes.md): hand records over, delete a record, mail and DNS-AID records, rollback.
-- npm package: `@andrewconnell/zonekeeper` (`npm view @andrewconnell/zonekeeper` shows the published versions).
+- [Product site]({{url}}index.md): what Purge or Keep is, in one page, as markdown.
+- [Setup guide for humans]({{repo}}#quick-start): the same steps, written for a person.
+- [Purge or Keep source]({{repo}}): the action and the README, with every input, output and limit.
+- [Hugo workflow, one job]({{repo}}/blob/main/examples/hugo.yml): a complete example with one deploy target.
+- [Hugo workflow, two jobs]({{repo}}/blob/main/examples/hugo-two-jobs.yml): several targets, and a separate purge job.
+- [Workflow for any other site]({{repo}}/blob/main/examples/changed-files.yml): writes the list of changed files with rsync.
+- [What it can't see]({{repo}}#what-it-cant-see): the setups where a selective purge can leave stale pages.
 
 ## Agree on scope
 
 Confirm with the human, before any command:
 
-- The zone name. This runbook writes `example.com`; substitute the real zone everywhere.
-- The repository, and that the human is an admin of it.
-- The default branch. Zonekeeper applies only from `main`. If the default branch has another name, change `main` in the commands below and in the generated workflow.
+- The site's URL. This runbook writes `https://example.com`; substitute the real one everywhere.
+- Which workflow deploys the site, and which branch it deploys from.
+- Every scheme and host that serves pages, such as `https://www.example.com` as well as `https://example.com`. Each one needs its own `base-urls` entry.
+- Whether the site is served from the root of its host, and whether a Cloudflare Worker or a Transform Rule rewrites paths or changes the host. If one rewrites paths, stop and report it: selective purges are not supported on that zone. For a site below the root or a changed host, read [What it can't see]({{repo}}#what-it-cant-see) first.
 
-Do not do any of these without separate, explicit approval: merge a pull request, run the `apply` job or `zonekeeper apply`, set `allow-unreviewed`, promote records (`managed: true`), mark any record `state: absent`, or edit a record's content. This runbook ends with an open pull request that changes nothing.
+Do not do any of these without separate, explicit approval: merge a pull request, remove `dry-run: true`, remove or change an existing purge step, purge the cache, or change anything in Cloudflare. This runbook ends with an open pull request that purges nothing.
 
 ## Keep secrets with the human
 
-Zonekeeper needs two Cloudflare API tokens. Only the human creates them, and only the human types them.
+Purge or Keep needs one Cloudflare API token and the zone ID. Only the human creates the token, and only the human types either value.
 
 - Never ask the human to paste a token into the chat.
 - Never print, echo, log, commit, or write a token to a file. Never run `env`, `printenv`, or `gh secret` commands that print values.
 - When a step needs a token, give the human the exact command to run in their own terminal, and wait for them to say it finished.
-
-Ask the human to create both tokens in the Cloudflare dashboard: **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**. Under **Zone Resources**, choose **Include** → **Specific zone** → the zone.
-
-| Token | Permission | Secret name |
-| --- | --- | --- |
-| Read | `Zone` → `DNS` → `Read` | `ZONEKEEPER_DEFAULT_READ` |
-| Edit | `Zone` → `DNS` → `Edit` | `ZONEKEEPER_DEFAULT_EDIT` |
 
 ## Check prerequisites
 
 Run these from the root of the repository. Stop and report if any fails.
 
 ```sh
-node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit((a===22&&b>=18)||(a===24&&b>=2)||a>24?0:1)' && echo "node ok"
 gh auth status
-gh repo view --json viewerPermission,defaultBranchRef -q '.viewerPermission + " " + .defaultBranchRef.name'
 git status --porcelain
+ls .github/workflows
 ```
 
-Require Node.js 22.18 or later on the 22 line, or 24.2 or later (23.x and 24.0 to 24.1 are not supported), an authenticated `gh`, `ADMIN` permission, and the agreed default branch. If `git status` lists changes, ask the human how to proceed before you create a branch.
+Require an authenticated `gh` and a workflow that deploys the site. If `git status` lists changes, ask the human how to proceed before you create a branch. If no workflow deploys the site, stop: the action runs after a deploy, and does not deploy.
 
-If `zones/example.com.yaml` already exists, stop: this zone is already set up, and `init` never overwrites a zone file. If only `.github/workflows/zonekeeper.yml` exists, Zonekeeper already manages another zone here: `init` keeps that workflow and adds only the env lines a new credential needs. Tell the human, and continue only if they agree.
+## Check how the edge treats query strings
 
-## Import the zone (read-only)
-
-Ask the human to run this in their own terminal, in the root of the repository. It prompts for the read token without echoing it:
+Pick a page that Cloudflare caches, and request it twice with one random value, then once with a different value. This only reads the page:
 
 ```sh
-printf 'Cloudflare read token: '; read -rs ZONEKEEPER_DEFAULT_READ; echo; export ZONEKEEPER_DEFAULT_READ
-npx @andrewconnell/zonekeeper init example.com
+url=https://example.com/about/
+x=$RANDOM$RANDOM
+for q in "$x" "$x" "${x}0"; do
+  curl -s -o /dev/null -D - "$url?x=$q" | grep -i '^cf-cache-status'
+done
 ```
 
-`init` reads the zone, writes `zones/example.com.yaml` with every live record protected and `credential: default`, writes `.github/workflows/zonekeeper.yml` with the Action pinned to the commit of its release tag, prints the tokens and secrets to create, and lists any records the zone file cannot describe (such as PTR or TLSA). Those stay untouched in Cloudflare.
+| Second request | Third request | Set `query-strings` to |
+| --- | --- | --- |
+| `HIT` | `MISS` | `varied` |
+| `HIT` | `HIT` | `ignored` |
 
-When the human says it finished, verify without network access:
+Any other result is no answer: run it again, or pick another page. `DYNAMIC` means Cloudflare does not cache that page. If you still have no answer, or Cache Rules keep some query parameters and drop others, use `varied`, which is safe either way.
+
+## Make the deploy step save its record
+
+Create a branch, then edit the deploy workflow:
 
 ```sh
-test -f zones/example.com.yaml && test -f .github/workflows/zonekeeper.yml && echo "files ok"
-npx @andrewconnell/zonekeeper validate example.com
-grep -c 'managed: true' zones/example.com.yaml || true
+git switch -c purge-or-keep
 ```
 
-Require `files ok`, a clean `validate`, and a `managed: true` count of `0`.
+- **Hugo:** if the site deploys with `hugo deploy`, change the deploy step to match [the Hugo example]({{repo}}/blob/main/examples/hugo.yml). It runs `--dryRun` immediately before each real deploy, and keeps both logs in one folder. Keep the site's own target names and `--maxDeletes` value.
+- **Any other tool:** make the deploy step write every changed **and deleted** path to a file, one per line, relative to the host root. [The rsync example]({{repo}}/blob/main/examples/changed-files.yml) shows one way. The action cannot check that list, so if the tool cannot report deleted files, stop and report it.
 
-## Store the tokens as GitHub secrets
+Give the deploy step `id: deploy`, and make sure two deploys cannot run at once: `concurrency` with `cancel-in-progress: false`.
 
-You can create the `zonekeeper-apply` environment and limit it to `main`. Type `{owner}/{repo}` exactly as shown: `gh` fills it in from the Git remote.
+## Add the purge step as a dry run
+
+Find the commit of the release, to pin the action to it:
 
 ```sh
-gh api -X PUT 'repos/{owner}/{repo}/environments/zonekeeper-apply' -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api -X POST 'repos/{owner}/{repo}/environments/zonekeeper-apply/deployment-branch-policies' -f name=main
+gh api repos/andrewconnell/purge-or-keep/commits/{{version}} --jq .sha
 ```
 
-Then ask the human to run these in their own terminal. Each one prompts for a value: the edit token first, then the read token.
+Add this step after the deploy step, in the same job. Replace `<release-sha>` with that commit, and set `base-urls` and `query-strings` to the values you found:
 
-```sh
-gh secret set ZONEKEEPER_DEFAULT_EDIT --env zonekeeper-apply
-gh secret set ZONEKEEPER_DEFAULT_READ
+```yaml
+- name: Purge Cloudflare
+  if: always() && steps.deploy.outcome != 'skipped'
+  uses: andrewconnell/purge-or-keep@<release-sha> # {{version}}
+  with:
+    zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+    api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+    base-urls: https://example.com
+    hugo-logs: ${{ runner.temp }}/hugo-logs
+    query-strings: varied
+    dry-run: true
 ```
 
-Verify by name only. Both commands list names, never values:
+For a list of changed files, replace the `hugo-logs` line with `changed-files` and the path of the list, and add `purge-everything: ${{ steps.deploy.outcome != 'success' }}`.
+
+Keep any purge step that is already there. The dry run purges nothing, so the site still depends on the old step.
+
+## Stop for the human to create the token
+
+Ask the human to create the token in the Cloudflare dashboard: **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**. It needs one permission, **Zone** → **Cache Purge** → **Purge**. Under **Zone Resources**, choose **Include** → **Specific zone** → the zone. The zone ID is on the zone's **Overview** page.
+
+Then ask the human to run these in their own terminal. Each one prompts for a value:
 
 ```sh
-gh secret list --env zonekeeper-apply
+gh secret set CLOUDFLARE_PURGE_TOKEN
+gh secret set CLOUDFLARE_ZONE_ID
+```
+
+When the human says it finished, verify by name only. This lists names, never values:
+
+```sh
 gh secret list
 ```
 
-Require `ZONEKEEPER_DEFAULT_EDIT` in the environment list and `ZONEKEEPER_DEFAULT_READ` in the repository list.
-
-If the first `gh api` command fails because the repository is private on a GitHub plan without branch rules for environments, stop and report it. The human decides whether to store `ZONEKEEPER_DEFAULT_EDIT` as a repository secret instead: it works, but a workflow edited on any branch could then read it.
+Require both names. The dry run works without them, so the human can also choose to do this later, before `dry-run: true` is removed.
 
 ## Open the pull request
 
 ```sh
-git switch -c zonekeeper
-git add zones .github/workflows/zonekeeper.yml
-git commit -m "Track example.com DNS with Zonekeeper"
-git push -u origin zonekeeper
+git add .github/workflows
+git commit -m "Add Purge or Keep as a dry run"
+git push -u origin purge-or-keep
 gh pr create --fill
 ```
 
-Wait for the **zonekeeper / Plan** check, then read its comment:
-
-```sh
-gh pr checks --watch
-gh pr view --comments
-```
-
-Require a plan comment from `github-actions[bot]` that reads **No managed changes**. Every record is protected, so this is the only correct result.
-
-If there is no check or no comment: confirm GitHub Actions is enabled for the repository, `ZONEKEEPER_DEFAULT_READ` is a repository secret (not only an environment secret), and the pull request changes `zones/` or the workflow. The job summary says why a plan was skipped. Do not change the workflow's triggers or permissions to work around it; report to the human.
-
 ## Hand back to the human
 
-Report the pull request URL, the plan result, and any records `init` listed as not describable. Then stop.
+Report the pull request URL, the `base-urls` and `query-strings` values and how you found them, and anything in [What it can't see]({{repo}}#what-it-cant-see) that may apply to this site. Then stop.
 
-The human reviews and merges. After the merge, the **Apply** job runs on `main` and writes nothing, because no record is managed yet.
+The human reviews and merges. The dry run starts with the first deploy after the merge, and each deploy's job summary then lists what it would purge.
 
-Only when the human asks, hand records over a few at a time:
-
-```sh
-npx @andrewconnell/zonekeeper promote example.com --name www --type CNAME
-```
-
-Promote only the records the human names. Records Zonekeeper recognizes (MX, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, domain verification, Domain Connect) keep a protected reason that says why they matter, and a bare `promote` leaves them protected: never promote those without the human naming each one. A pull request that only promotes records plans as **No managed changes**. Later changes to managed records go through a pull request, and the human merges each one after reading its plan.
+After a few deploys, the human decides whether to go live. Only when they ask, open a second pull request that removes `dry-run: true` and the old purge step together. Before that, both secrets must exist, and the summaries must list the pages those deploys changed.

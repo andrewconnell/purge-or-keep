@@ -9,7 +9,7 @@ import type { SiteData } from "../src/content/types.ts";
 import { realSite } from "./helpers.ts";
 
 const site = realSite();
-const URL_ = "https://zonekeeper.andrewconnell.com/";
+const URL_ = "https://purge-or-keep.andrewconnell.com/";
 
 /** Every `<tag attr="…">` in a string, as attribute maps. */
 function tags(html: string, name: string): Record<string, string>[] {
@@ -42,7 +42,7 @@ describe("head tags", () => {
   const links = tags(head, "link");
 
   it("has the title, description and canonical URL", () => {
-    expect(head).toContain("<title>Zonekeeper: cautious DNS-as-code for Cloudflare</title>");
+    expect(head).toContain("<title>Purge or Keep: selective Cloudflare purges for static sites</title>");
     expect(content("description")).toBe(site.meta.description);
     expect(links.find((l) => l.rel === "canonical")?.href).toBe(URL_);
   });
@@ -117,20 +117,22 @@ describe("JSON-LD", () => {
     const app = node("SoftwareApplication");
     expect(app).toMatchObject({
       "@id": `${URL_}#software`,
-      name: "Zonekeeper",
+      name: "Purge or Keep",
       applicationCategory: "DeveloperApplication",
       softwareVersion: "9.9.9",
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      license: "https://github.com/andrewconnell/zonekeeper/blob/main/LICENSE",
+      license: "https://github.com/andrewconnell/purge-or-keep/blob/main/LICENSE",
       author: { "@id": "https://www.andrewconnell.com/#person" },
-      screenshot: `${URL_}images/plan-comment-light.png`,
+      screenshot: `${URL_}images/job-summary-light.png`,
     });
-    expect(app.operatingSystem).toContain("Node.js");
-    expect(app.sameAs).toEqual([
-      "https://github.com/andrewconnell/zonekeeper",
-      "https://www.npmjs.com/package/@andrewconnell/zonekeeper",
-      "https://github.com/marketplace/actions/zonekeeper-dns-for-cloudflare",
-    ]);
+    expect(app.operatingSystem).toBe("GitHub Actions");
+    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep"]);
+  });
+
+  it("lists the npm and Marketplace pages when the content has them", () => {
+    const software = { ...site.meta.software, npmUrl: "https://www.npmjs.com/package/x", marketplaceUrl: "https://github.com/marketplace/actions/x" };
+    const app = buildJsonLd({ ...site, meta: { ...site.meta, software } })["@graph"].find((n) => n["@type"] === "SoftwareApplication") as JsonLdNode;
+    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep", software.npmUrl, software.marketplaceUrl]);
   });
 
   it("joins the author to andrewconnell.com's Person node", () => {
@@ -158,7 +160,7 @@ describe("JSON-LD", () => {
     expect(app).not.toHaveProperty("softwareVersion");
     expect(app).not.toHaveProperty("screenshot");
     expect(app).not.toHaveProperty("keywords");
-    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/zonekeeper"]);
+    expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep"]);
   });
 
   it("is a parseable script whose values cannot close the tag", () => {
@@ -175,7 +177,7 @@ describe("index.md", () => {
   const { content } = site;
 
   it("starts with the product title and description", () => {
-    expect(md.startsWith("# Zonekeeper: Cautious DNS-as-code for Cloudflare\n\n> Keep your Cloudflare DNS")).toBe(true);
+    expect(md.startsWith("# Purge or Keep: Purge what changed. Keep the rest. When in doubt, purge.\n\n> A GitHub Action for static sites")).toBe(true);
   });
 
   it("covers every section, step, feature, code snippet and link on the page", () => {
@@ -183,7 +185,7 @@ describe("index.md", () => {
       content.product.version,
       content.hero.announcement?.label,
       ...content.hero.actions.map((a) => a.label),
-      content.hero.installCommand,
+      content.hero.workflowLine,
       content.screenshot?.image.alt,
       content.screenshot?.caption,
       content.howItWorks?.title,
@@ -245,8 +247,7 @@ describe("index.md", () => {
   });
 
   it("shows a workflow line as YAML, and no install command", () => {
-    const { installCommand: _, ...hero } = site.content.hero;
-    const out = renderMarkdown({ ...site, content: { ...site.content, hero: { ...hero, workflowLine: "uses: a/b@v1" } } });
+    const out = renderMarkdown({ ...site, content: { ...site.content, hero: { ...site.content.hero, workflowLine: "uses: a/b@v1" } } });
     expect(out).toContain("Add it to your workflow:\n\n```yaml\nuses: a/b@v1\n```");
     expect(out).not.toContain("Install and start:");
   });

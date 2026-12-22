@@ -1,21 +1,21 @@
 ---
-title: From YAML to live DNS, through review
+title: From deploy to purge, one file at a time
 navLabel: How it works
-intro: Every change to your zone goes through the same pull request flow you already use for code.
+intro: It runs after your deploy and reads what the deploy left behind.
 ---
 
-## Describe the zone
+## Deploy and keep the record
 
-Write your records in `zones/example.com.yaml`, next to the rest of your repo.
+Your deploy step saves its `hugo deploy` logs, or a list of the files it changed and deleted.
 
-## Open a pull request
+## Turn files into URLs
 
-The GitHub Action comments the exact plan: what it will create, update and delete.
+A changed `about/index.html` becomes `/about/`, `/about/index.html` and `/about`.
 
-## Merge to apply
+## Purge those URLs
 
-The Action applies only the plan you reviewed, and writes nothing if the plan changed.
+If the record is missing, unclear or too long, it purges the whole zone instead.
 
-## Catch drift
+## Read what happened
 
-A daily run opens an issue when the live zone no longer matches the file.
+The job summary lists what was purged, and why.

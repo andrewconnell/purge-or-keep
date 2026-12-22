@@ -37,7 +37,7 @@ describe("the analytics block", () => {
     const a = loadSite({ root: SITE_ROOT, analytics: ON }).content.analytics;
     expect(a?.ahrefsKey).toBe("aDWE4nl0R5UehB//S89OJA");
     expect(a?.privacyNote).toMatch(/without cookies/);
-    expect(a?.privacyNote).toContain("https://github.com/andrewconnell/zonekeeper/blob/main/docs/site.md#analytics");
+    expect(a?.privacyNote).toContain("https://github.com/andrewconnell/purge-or-keep/blob/main/docs/site.md#analytics");
   });
 
   it("turns on nothing when every value is empty", () => {

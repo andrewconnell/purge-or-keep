@@ -42,24 +42,24 @@ async function main(): Promise<void> {
   // the card carries no version, so a release does not change it
   const { content, meta } = loadSite({ root, version: "v0.0.0" });
   const host = new URL(meta.url).host;
-  const shield = el("svg", { width: 64, height: 64 }, [
-    { type: "path", props: { d: "M32 9 52 16.5v15.5c0 12.2-8.2 21.5-20 25.8C20.2 53.5 12 44.2 12 32V16.5Z", fill: "none", stroke: colors.accent, "stroke-width": 5, "stroke-linejoin": "round" } },
-    { type: "path", props: { d: "m22.5 32.5 6.7 6.7 12.3-13", fill: "none", stroke: colors.accent, "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" } },
-  ]);
-  (shield.props as Record<string, unknown>).viewBox = "0 0 64 64";
+  // the favicon's mark, twice its size: three squares kept, one purged
+  const kept = (x: number, y: number): Node => ({ type: "rect", props: { x, y, width: 18, height: 18, rx: 4.6, fill: "none", stroke: colors.accent, "stroke-width": 5 } });
+  const purged: Node = { type: "rect", props: { x: 34, y: 34, width: 23, height: 23, rx: 6, fill: colors.accent } };
+  const mark = el("svg", { width: 64, height: 64 }, [kept(9, 9), kept(36.5, 9), kept(9, 36.5), purged]);
+  (mark.props as Record<string, unknown>).viewBox = "0 0 64 64";
 
   const card = el(
     "div",
     { width: WIDTH, height: HEIGHT, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "56px 80px 52px", background: colors.bg, color: colors.content, fontFamily: "Sora", borderTop: `10px solid ${colors.accent}` },
     [
-      el("div", { display: "flex", alignItems: "center", gap: 20 }, [shield, el("div", { fontSize: 40, fontWeight: 600, letterSpacing: -0.5 }, content.product.name)]),
+      el("div", { display: "flex", alignItems: "center", gap: 20 }, [mark, el("div", { fontSize: 40, fontWeight: 600, letterSpacing: -0.5 }, content.product.name)]),
       el("div", { display: "flex", flexDirection: "column", gap: 22 }, [
         el("div", { fontSize: 68, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2.5 }, content.product.tagline),
         el("div", { fontSize: 27, lineHeight: 1.4, color: colors.muted, maxWidth: 980 }, plainText(content.product.description)),
       ]),
       el("div", { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 26, color: colors.muted }, [
         el("div", { display: "flex" }, host),
-        el("div", { display: "flex", padding: "10px 22px", borderRadius: 14, borderWidth: 2, borderStyle: "solid", borderColor: "#2A3550", backgroundColor: colors.surface, color: colors.content, fontWeight: 600 }, "GitHub Action + npm CLI"),
+        el("div", { display: "flex", padding: "10px 22px", borderRadius: 14, borderWidth: 2, borderStyle: "solid", borderColor: "#2A3550", backgroundColor: colors.surface, color: colors.content, fontWeight: 600 }, "GitHub Action"),
       ]),
     ],
   );

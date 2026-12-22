@@ -41,29 +41,29 @@ test.describe("theme", () => {
 });
 
 test.describe("copy buttons", () => {
-  test("copy the install command and a quick start snippet", async ({ page, context, browserName }) => {
+  test("copy the workflow line and a quick start snippet", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "clipboard permissions are chromium-only");
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openPage(page, "light");
-    await page.getByRole("button", { name: "Copy install command" }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npx @andrewconnell/zonekeeper init example.com");
+    await page.getByRole("button", { name: "Copy workflow line" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("uses: andrewconnell/purge-or-keep@v0.0.0");
     await expect(page.getByText("Copied").first()).toBeAttached();
-    await page.getByRole("button", { name: "Copy bash snippet" }).last().click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npx @andrewconnell/zonekeeper promote example.com --name www --type CNAME");
+    await page.getByRole("button", { name: "Copy bash snippet" }).first().click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("gh secret set CLOUDFLARE_PURGE_TOKEN\ngh secret set CLOUDFLARE_ZONE_ID");
   });
 });
 
 test.describe("agent tabs", () => {
-  test("switch between the command and the agent prompt, by mouse and keyboard", async ({ page }) => {
+  test("switch between the workflow line and the agent prompt, by mouse and keyboard", async ({ page }) => {
     await openPage(page, "light");
-    const terminal = page.getByRole("tab", { name: "Terminal" });
+    const workflow = page.getByRole("tab", { name: "Workflow" });
     const agent = page.getByRole("tab", { name: "Agent" });
-    await expect(terminal).toHaveAttribute("aria-selected", "true");
+    await expect(workflow).toHaveAttribute("aria-selected", "true");
     await agent.click();
-    await expect(page.getByRole("tabpanel")).toContainText("https://zonekeeper.andrewconnell.com/llms.txt");
+    await expect(page.getByRole("tabpanel")).toContainText("https://purge-or-keep.andrewconnell.com/llms.txt");
     await agent.press("ArrowLeft");
-    await expect(terminal).toBeFocused();
-    await expect(page.getByRole("tabpanel")).toContainText("npx @andrewconnell/zonekeeper init example.com");
+    await expect(workflow).toBeFocused();
+    await expect(page.getByRole("tabpanel")).toContainText("uses: andrewconnell/purge-or-keep@v0.0.0");
   });
 });
 
@@ -125,11 +125,11 @@ test.describe("layout", () => {
 
   test("shows the screenshot for the active theme only", async ({ page }) => {
     await openPage(page, "light");
-    await expect(page.locator('img[src="images/plan-comment-light.png"]')).toBeVisible();
-    await expect(page.locator('img[src="images/plan-comment-dark.png"]')).toBeHidden();
+    await expect(page.locator('img[src="images/job-summary-light.png"]')).toBeVisible();
+    await expect(page.locator('img[src="images/job-summary-dark.png"]')).toBeHidden();
     await openPage(page, "dark");
-    await expect(page.locator('img[src="images/plan-comment-dark.png"]')).toBeVisible();
-    await expect(page.locator('img[src="images/plan-comment-light.png"]')).toBeHidden();
+    await expect(page.locator('img[src="images/job-summary-dark.png"]')).toBeVisible();
+    await expect(page.locator('img[src="images/job-summary-light.png"]')).toBeHidden();
   });
 });
 
@@ -138,8 +138,8 @@ test.describe("static output", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Cautious DNS-as-code for Cloudflare");
-    await expect(page.locator("#quick-start")).toContainText("gh secret set ZONEKEEPER_DEFAULT_READ");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Purge what changed. Keep the rest. When in doubt, purge.");
+    await expect(page.locator("#quick-start")).toContainText("gh secret set CLOUDFLARE_PURGE_TOKEN");
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
     await context.close();
   });
@@ -157,8 +157,8 @@ test.describe("static output", () => {
 
   test("serves the agent files", async ({ request }) => {
     for (const [path, needle] of [
-      ["/llms.txt", "# Zonekeeper:"],
-      ["/index.md", "# Zonekeeper:"],
+      ["/llms.txt", "# Purge or Keep:"],
+      ["/index.md", "# Purge or Keep:"],
       ["/robots.txt", "Content-Signal:"],
       ["/sitemap.xml", "<urlset"],
       ["/social.png", ""],

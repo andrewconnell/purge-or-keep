@@ -57,7 +57,7 @@ test("copy, theme and link clicks send Ahrefs events, and nothing lands on the d
   await page.getByRole("tabpanel").getByRole("button", { name: "Copy agent prompt" }).click();
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   // a middle click opens no page here: the GitHub host is blocked
-  await page.locator('footer a[href="https://github.com/andrewconnell/zonekeeper"]').click({ button: "middle" });
+  await page.locator('footer a[href="https://github.com/andrewconnell/purge-or-keep"]').click({ button: "middle" });
 
   await expect
     .poll(() => ahrefsEvents(page))
