@@ -1,6 +1,6 @@
 ---
 title: Quick start
-intro: You need a site on a Cloudflare zone, a GitHub Actions workflow that deploys it, and the GitHub CLI. The dry run purges nothing. The action is on v0 while its trial runs, so inputs can still change.
+intro: You need a site on a Cloudflare zone, a GitHub Actions workflow that deploys it, and the GitHub CLI. The dry run purges nothing.
 docsLink:
   label: Read the full docs
   href: "{{repo}}#readme"

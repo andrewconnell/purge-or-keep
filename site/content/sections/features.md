@@ -18,7 +18,7 @@ Give it a list of changed and deleted paths. It can't check that list, so the pu
 
 ## Knows about query strings {icon=bolt}
 
-Cloudflare can keep a copy of a page for each query string. Say which case you have, and it purges those copies too. That part has not yet been proven on a live zone.
+Cloudflare can keep a copy of a page for each query string. Say which case you have, and it purges those copies too.
 
 ## Tells you why {icon=book}
 

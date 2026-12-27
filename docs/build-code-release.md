@@ -91,7 +91,7 @@ Tests gate pull requests (ADR [0006](adrs/0006-tests-gate-prs.md)). Every PR and
 
 When release-please creates a release, `move-major-tag` in `release-please.yml` points `v<major>` at the release commit, so `uses: andrewconnell/purge-or-keep@v1` follows the newest 1.x release. It uses the release-please App token with `contents: write`. Docs pin a full SHA.
 
-**v1.0.0 is gated.** It needs at least 14 days and 10 selective purges in production on v0.x with no difference found by the trial check, one recorded manual proof against the real Cloudflare API, and the other conditions in the [design](superpowers/specs/purge-or-keep-design.md#order-of-work). A fix that changes which URLs are purged restarts the count. The trial check: after each selective purge, every changed page at the edge is compared with the origin, and no difference may be found.
+**v1.0.0 was gated on a trial,** and Andrew shortened it on 2026-12-26. Met: 10 selective purges in production with no stale file after any of them, and the [manual proof](manual-proof.md) against the real Cloudflare API. Waived: the 14 days (4 had passed), a third selective purge that changed a stale HTML page (2 had, with 45 stale pages between them), and the hit-rate comparison, which follows the launch. The gate is in the [design](superpowers/specs/purge-or-keep-design.md#order-of-work).
 
 **The Marketplace** lists an action from a GitHub Release, under the `name:` in `action.yml`. A person lists it once, by editing a release on GitHub and selecting **Publish this Action to the GitHub Marketplace**. Later releases update the listing.
 

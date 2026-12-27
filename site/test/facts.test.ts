@@ -121,9 +121,11 @@ describe("the site agrees with the repository", () => {
     expect(all).toContain("A dry run needs no token");
   });
 
-  it("states the trial and the unproven setting for as long as the README does", () => {
-    expect(all.includes("on v0 while its trial runs")).toBe(readme.includes("on v0 while its trial runs"));
-    expect(all.includes("not yet been proven on a live zone")).toBe(readme.includes("not yet been proven on a live zone"));
+  it("no longer says the action is on trial or a setting is unproven", () => {
+    for (const text of [all, readme]) {
+      expect(text).not.toMatch(/on v0 while its trial runs/);
+      expect(text).not.toMatch(/not yet been proven on a live zone/);
+    }
   });
 
   it("mentions no command-line tool or npm package", () => {

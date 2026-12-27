@@ -53,7 +53,7 @@ jobs:
 
       - name: Purge Cloudflare
         if: always() && steps.deploy.outcome != 'skipped'
-        uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+        uses: andrewconnell/purge-or-keep@<release-sha> # v1.0.0
         with:
           zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
           api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}

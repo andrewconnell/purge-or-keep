@@ -192,6 +192,8 @@ Proof in production gates v1.0.0, not the start of the work.
 
 **The gate for v1.0.0 (call):** at least 14 days and 10 selective purges in production on v0.x, no difference found by the trial check, the manual proof recorded, and a comparison of the edge's hit rate before and after recorded. A fix that changes which URLs are purged restarts the count. The trial check: after each selective purge, every changed page at the edge is compared with the origin, and no difference may be found. If the count is slow, v1.0.0 waits.
 
+**Shortened on 2026-12-26 (call):** v1.0.0 ships after 4 days, with 10 selective purges, no difference found and the manual proof recorded. The rest of the gate is waived; [Releasing](../../build-code-release.md#5-releasing) lists what was met and what was not.
+
 The launch article and social posts are separate work, tracked in their own issue.
 
 ## Left to the builder

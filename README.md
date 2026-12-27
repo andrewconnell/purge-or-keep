@@ -2,9 +2,6 @@
 
 Purge what changed. Keep the rest. When in doubt, purge. Purge or Keep is a GitHub Action for static sites behind Cloudflare: it runs after your deploy and purges only the URLs of the files the deploy changed, so the rest of your site stays cached at the edge. When it cannot be sure what changed, or how to purge it, it purges the whole zone and says why. An unneeded full purge costs a cold cache, but a missed URL leaves a stale page until its TTL runs out. It reads `hugo deploy` logs, or a list of changed files from any other deploy tool.
 
-> [!NOTE]
-> Purge or Keep is on v0 while its trial runs. Inputs can still change between minor versions, and it is not on the GitHub Marketplace. `query-strings: varied`, which purges by prefix, has not yet been proven on a live zone. v1.0.0 waits for [the trial to pass](docs/build-code-release.md#5-releasing).
-
 ## Quick start
 
 You need a site on a Cloudflare zone, a GitHub Actions workflow that deploys it, and the [GitHub CLI](https://cli.github.com/).
@@ -52,7 +49,7 @@ This needs a [`withdeploy` build of Hugo](https://gohugo.io/host-and-deploy/depl
 
 - name: Purge Cloudflare
   if: always() && steps.deploy.outcome != 'skipped'
-  uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+  uses: andrewconnell/purge-or-keep@<release-sha> # v1.0.0
   with:
     zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
     api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
@@ -133,7 +130,7 @@ purge:
         path: ${{ runner.temp }}/hugo-logs
 
     - name: Purge Cloudflare
-      uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+      uses: andrewconnell/purge-or-keep@<release-sha> # v1.0.0
       with:
         zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
         api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
@@ -189,7 +186,7 @@ This example writes the list with `rsync`:
 
 - name: Purge Cloudflare
   if: always() && steps.deploy.outcome != 'skipped'
-  uses: andrewconnell/purge-or-keep@<release-sha> # v0.1.0
+  uses: andrewconnell/purge-or-keep@<release-sha> # v1.0.0
   with:
     zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
     api-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
