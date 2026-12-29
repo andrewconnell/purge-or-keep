@@ -49,6 +49,8 @@ export interface Product {
   logo?: ImageAsset;
   /** The GitHub repository URL. Used by the header icon and the hero secondary button. */
   repoUrl: string;
+  /** Optional sponsorship page. When set, the header links end with "Support". */
+  sponsorUrl?: string;
 }
 
 export interface Hero {
