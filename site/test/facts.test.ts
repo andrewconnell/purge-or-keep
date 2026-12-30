@@ -135,11 +135,10 @@ describe("the site agrees with the repository", () => {
 
   it("links only files that exist in the repository", () => {
     const base = `${content.product.repoUrl}/blob/main/`;
-    // analytics on, so the privacy note's link is checked too
-    const { analytics } = loadSite({ root: SITE_ROOT, analytics: { on: true } }).content;
+    // analytics on, so the privacy note is checked too
+    const { analytics } = loadSite({ root: SITE_ROOT, analytics: { on: true, ids: { AHREFS_ANALYTICS_ID: "test-ahrefs-key" } } }).content;
     const text = all + JSON.stringify(analytics);
     const files = [...text.matchAll(new RegExp(`${base.replace(/[./]/g, "\\$&")}([\\w./-]+?)(?=[)#"\\s])`, "g"))].map((m) => m[1] as string);
-    expect(files).toContain("docs/site.md");
     expect(files.length).toBeGreaterThan(3);
     for (const file of new Set(files)) expect(() => repo(file), file).not.toThrow();
   });

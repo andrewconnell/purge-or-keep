@@ -1,7 +1,12 @@
 {
   "description": "Every GitHub Actions repo variable and secret, checked by scripts/settings-names.test.mts. Convention: docs/ci-naming-conventions.md.",
   "settings": [
+    { "name": "AHREFS_ANALYTICS_ID", "kind": "var", "optional": true },
+    { "name": "AZURE_APPINSIGHTS_CONNECTION_STRING", "kind": "var", "optional": true },
     { "name": "CI_RELEASE_PLEASE_APP_CLIENT_ID", "kind": "var" },
-    { "name": "CI_RELEASE_PLEASE_APP_PRIVATE_KEY", "kind": "secret", "source": "GitHub App settings > Private keys: generate a new key for the release-please GitHub App and paste the PEM" }
+    { "name": "CI_RELEASE_PLEASE_APP_PRIVATE_KEY", "kind": "secret", "source": "GitHub App settings > Private keys: generate a new key for the release-please GitHub App and paste the PEM" },
+    { "name": "CLOUDFLARE_WEB_ANALYTICS_TOKEN", "kind": "var", "optional": true },
+    { "name": "GOOGLE_ANALYTICS_ID", "kind": "var", "optional": true },
+    { "name": "MICROSOFT_CLARITY_ID", "kind": "var", "optional": true }
   ]
 }

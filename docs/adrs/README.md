@@ -20,6 +20,12 @@ Architecture decisions for Purge or Keep. Use the [template](0000-adr-template.m
 | [0003](0003-one-release-unit-with-v-tags.md) | One release unit, tagged `vX.Y.Z` | Accepted | release-please, major tag, `bump-minor-pre-major`, Marketplace |
 | [0006](0006-tests-gate-prs.md) | Tests gate every pull request | Accepted | `test-scripts.yml`, `test-package.yml`, coverage, `package-tests`, required checks |
 
+## Product site
+
+| ADR | Title | Status | Keywords |
+| --- | --- | --- | --- |
+| [0009](0009-the-site-uses-the-shared-consent-script.md) | The product site uses andrewconnell.com's shared consent script | Accepted | cookie banner, on until a no, `consent.js`, GA4, Clarity, App Insights, repository variables, `SITE_ANALYTICS`, forks |
+
 ## Conventions
 
 | ADR | Title | Status | Keywords |
