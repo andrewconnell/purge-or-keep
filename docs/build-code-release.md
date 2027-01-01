@@ -198,7 +198,7 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 
 1. Install the release-please GitHub App on this repository by hand. Then set the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID` and the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
 
-1. Set up GitHub Pages for the product site. Verify the parent domain at the account level first (**Settings** → **Pages** → **Verified domains**), so that no other account can claim the name. Then, in the repository's Pages settings, choose **GitHub Actions** as the source and set the custom domain `purge-or-keep.andrewconnell.com`. Add a CNAME from that name to `andrewconnell.github.io`, DNS only, and turn on **Enforce HTTPS** once the certificate is issued. The first `site-pages.yml` run creates the `github-pages` environment.
+1. Set up GitHub Pages for the product site. Verify the parent domain at the account level first (**Settings** → **Pages** → **Verified domains**), so that no other account can claim the name. Then, in the repository's Pages settings, choose **GitHub Actions** as the source and set the custom domain `purge-or-keep.andrewconnell.com`. Add a CNAME from that name to `andrewconnell.github.io`, DNS only, and turn on **Enforce HTTPS** once the certificate is issued. The record goes through Cloudflare only after that ([`site.md`](site.md#how-the-site-is-served)). The first `site-pages.yml` run creates the `github-pages` environment.
 
 1. Confirm the ruleset and the merge settings took effect.
 
