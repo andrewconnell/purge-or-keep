@@ -20,7 +20,6 @@ The template comes from the companion project, [Zonekeeper](https://github.com/a
 | `site/tools/` | Node tooling: `prerender.mts`, `serve.mts`, `social-image.mts`, `test-visual.mts`, and `build-analytics-test.mts`. |
 | `site/test/` | Vitest tests. `facts.test.ts` checks the site's claims against this repository. |
 | `site/e2e/` | Playwright specs and the visual baselines. |
-| `site/scripts/` | The agent-readiness and agent-docs scans, run by hand. |
 
 ## How the build works
 
@@ -147,8 +146,10 @@ The site is built to `site/dist/` and published to GitHub Pages. Visitors reach 
 | Workflow | Runs on | Jobs |
 | --- | --- | --- |
 | `test-site.yml` | PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows), `README.md`, `action.yml` or the workflow, and by hand | `unit`: `npm ci`, `typecheck`, `test` and `build` in `site/`. `visual`: builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container. |
-| `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` or the workflow, and by hand | `build`: the same unit gate, then builds with `SITE_ANALYTICS=on` and the analytics ids, and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. `agent-checks`: calls `site-agent-checks.yml` against the live site. |
-| `site-agent-checks.yml` | Mondays 14:00 UTC, by hand (input `url`), and from `site-pages.yml` after each deploy | `readiness`: the IsItAgentReady scan. `afdocs`: the afdocs scan. Each writes its markdown report to the job summary and uploads its raw JSON as an artifact. |
+| `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` or the workflow, and by hand | `build`: the same unit gate, then builds with `SITE_ANALYTICS=on` and the analytics ids, and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. `scan`: after a push, calls `site-scan-rollcall.yml` against the live site. |
+| `site-scan-monthly.yml` | the 1st of each month, 14:17 UTC, and by hand | `scanners` and `rollcall`: call the two workflows below at the same time. |
+| `site-scan-scanners.yml` | by hand (input `url`), and from `site-scan-monthly.yml` | `scan`: runs [Agentic Rollcall](https://github.com/andrewconnell/agentic-rollcall) against the site with three scanners that others make ([Agent scans](#agent-scans)). |
+| `site-scan-rollcall.yml` | by hand (inputs `url` and `profile`), from `site-scan-monthly.yml`, and from `site-pages.yml` after a push deploys the site | `scan`: the same with Rollcall's own scanner. |
 
 `test-site.yml` is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. `site-pages.yml` runs the unit gate again before it deploys. The facts test compares the page with the README and `action.yml`, so a change to either can fail it.
 
@@ -159,7 +160,7 @@ The site is built to `site/dist/` and published to GitHub Pages. Visitors reach 
 - The `pages` concurrency group runs one deployment at a time and never cancels one in progress.
 - The custom domain is a repository Pages setting, so `site/dist` carries no `CNAME` file. The one-time Pages setup is in [`build-code-release.md`](build-code-release.md#repository-settings-one-time-bootstrap).
 
-The post-deploy scan is a job in `site-pages.yml` that calls the reusable `site-agent-checks.yml`, not a `workflow_run` trigger. zizmor's `dangerous-triggers` audit reports every `workflow_run` workflow, and the reusable call scans only after a deployment the same run made, with read-only permissions.
+The post-deploy scan is a job in `site-pages.yml` that calls the reusable `site-scan-rollcall.yml`, not a `workflow_run` trigger. zizmor's `dangerous-triggers` audit reports every `workflow_run` workflow, and the reusable call scans only after a deployment the same run made, with read-only permissions.
 
 ### Visual baselines
 
@@ -175,23 +176,19 @@ The run uses `--update-snapshots=all`, which also rewrites baselines carrying su
 
 ### Agent scans
 
-The scans run from `site/scripts/` and need no install: curl and jq are on the runner, and `npx` fetches afdocs.
+[Agentic Rollcall](https://github.com/andrewconnell/agentic-rollcall) reports how well AI agents can read the site. Two workflows run it, and each writes a scorecard to the job summary:
 
-| Script | Scanner | Output |
-| --- | --- | --- |
-| `verify-agent-readiness.sh [URL]` | [IsItAgentReady](https://isitagentready.com/) | level, every check by category, and what the next level requires (`agent-readiness/report.jq`) |
-| `verify-agent-friendly-docs.sh [URL] [afdocs flags]` | [afdocs](https://afdocs.dev/), pinned to 0.21.0 | grade, every check linked to the spec, section scores, failing pages and fixes (`agent-docs/report.jq`) |
+| Workflow | Scanners | Sends the URL to | Artifacts |
+| --- | --- | --- | --- |
+| `site-scan-scanners.yml` | [isitagentready.com](https://isitagentready.com/), [isagentready.com](https://isagentready.com/) and [afdocs](https://afdocs.dev/) | the two hosted scanners | `agentic-rollcall-three-scanners`, `report-three-scanners.html` |
+| `site-scan-rollcall.yml` | Rollcall's own scanner, with the `content` profile unless `profile` names others | no scanning service | `agentic-rollcall-own-scanner`, `report-own-scanner.html` |
 
-Both default to the live site. `JSON_OUT=<file>` keeps the readiness JSON, and `OUT_DIR=<dir>` keeps the afdocs JSON, the page list and the uncapped failing-pages list. The afdocs page list is every URL in the target's `sitemap.xml`, tagged by section (`agent-docs/build-pages.mts`), cut to an evenly spaced 50 when the sitemap is longer. Pass `--sampling` or `--urls` to let afdocs choose pages instead.
+- **Findings never fail a run or a deploy.** To leave out a rule that cannot apply to this site, add an [accept file](https://github.com/andrewconnell/agentic-rollcall#accept-a-failure-you-chose) and give it to both workflows as `accept-file`.
+- **afdocs reads every page in the sitemap.** The workflow lists the pages just before the scan, and the job fails when it cannot. Otherwise afdocs would pick a random sample, which could pass for a full audit. A run by hand for another URL uses the sample.
+- **A site that does not answer is not scanned.** The run shows a warning instead.
+- **The action is pinned** to a commit of a release, and Dependabot updates it.
 
-```bash
-npm --prefix site run verify:agent-readiness
-npm --prefix site run verify:agent-docs -- https://purge-or-keep.andrewconnell.com/ --sampling none
-```
-
-A failing check is a finding in the report, not a failed run. A scan fails only when its scanner returns no usable JSON.
-
-The report and page-list tests are `site/scripts/**/*.test.mts` on `node --test`. The root `npm run test:scripts` runs them, and `npm run typecheck:scripts` type-checks them, so `test-scripts.yml` covers them on every PR. Upgrading afdocs is a deliberate change: `agent-docs/report.jq` reads its JSON shape.
+`scripts/site-scans.test.mts` checks these workflows under `npm run test:scripts`.
 
 ## Analytics
 

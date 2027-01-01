@@ -20,7 +20,7 @@ npm test                         # run the action's tests (Vitest, Node)
 npm run test:coverage            # the same, with the 100% coverage gate CI runs
 npm run test:hugo                # the tests that run the real hugo deploy (needs a withdeploy Hugo on PATH)
 npm run typecheck:scripts        # type-check scripts/**/*.mts (tsconfig.scripts.json, noEmit)
-npm run test:scripts             # node --test over the scripts/ and site/scripts/ tests (repo guards and tooling tests)
+npm run test:scripts             # node --test over the scripts/ tests (repo guards and tooling tests)
 npm run lint:workflows           # actionlint over .github/workflows and examples/
 npm run lint:workflows:security  # zizmor over .github/ at medium severity and above
 npm run actions:lock             # regenerate .github/workflows/actions.lock (gh actions-lock)
@@ -88,7 +88,7 @@ Config lives in `release-please-config.json` + `.release-please-manifest.json`, 
 
 > See [`docs/build-code-release.md`](docs/build-code-release.md) for the flow as a diagram and the runbook.
 
-GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the product site in `site/`, `site-pages.yml` deploys it and `site-agent-checks.yml` scans it ([`docs/site.md`](docs/site.md#ci-deploy-and-scans)). The site's facts test compares the page with the README and `action.yml`, so a change to either may need one in `site/content/`.
+GitHub Actions tests every PR and every push to `main` (ADR [0006](docs/adrs/0006-tests-gate-prs.md)). `test-package.yml` type-checks, builds and tests the action, fails when the committed `dist/index.js` differs from a fresh build, runs the action as a dry run, and tests the log parser against a pinned release of the real Hugo. `hugo-canary.yml` runs the Hugo tests weekly against the latest release and opens an issue when they fail. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the product site in `site/`, `site-pages.yml` deploys it, and the `site-scan-*.yml` workflows scan it with Agentic Rollcall, monthly and after a deploy ([`docs/site.md`](docs/site.md#ci-deploy-and-scans)). The site's facts test compares the page with the README and `action.yml`, so a change to either may need one in `site/content/`.
 
 The product site's response headers, its content policy and its markdown answers come from a Cloudflare Worker shared by the project sites, not from this repo. Never try to set a header in `site/`. Before you add a third-party host to the site, have it added to the shared content policy. See [`docs/site.md`](docs/site.md#how-the-site-is-served).
 
