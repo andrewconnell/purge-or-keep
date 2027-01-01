@@ -17,7 +17,7 @@ The template comes from the companion project, [Zonekeeper](https://github.com/a
 | `site/src/components/` | One React component per section. No product text lives here. |
 | `site/src/generate/` | The head tags (the analytics tags among them), JSON-LD, `index.md`, `robots.txt` and `sitemap.xml` generators. |
 | `site/src/lib/` | Browser code: the theme, copying, and the analytics event dispatcher (`analytics.ts`). |
-| `site/tools/` | Node tooling: `prerender.mts`, `serve.mts`, `social-image.mts`, `test-visual.mts`, `build-analytics-test.mts`, and `monitor.mts`, the live-site monitor. |
+| `site/tools/` | Node tooling: `prerender.mts`, `serve.mts`, `social-image.mts`, `test-visual.mts`, and `build-analytics-test.mts`. |
 | `site/test/` | Vitest tests. `facts.test.ts` checks the site's claims against this repository. |
 | `site/e2e/` | Playwright specs and the visual baselines. |
 | `site/scripts/` | The agent-readiness and agent-docs scans, run by hand. |
@@ -149,7 +149,6 @@ The site is built to `site/dist/` and published to GitHub Pages. Visitors reach 
 | `test-site.yml` | PRs and pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows), `README.md`, `action.yml` or the workflow, and by hand | `unit`: `npm ci`, `typecheck`, `test` and `build` in `site/`. `visual`: builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container. |
 | `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` or the workflow, and by hand | `build`: the same unit gate, then builds with `SITE_ANALYTICS=on` and the analytics ids, and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. `agent-checks`: calls `site-agent-checks.yml` against the live site. |
 | `site-agent-checks.yml` | Mondays 14:00 UTC, by hand (input `url`), and from `site-pages.yml` after each deploy | `readiness`: the IsItAgentReady scan. `afdocs`: the afdocs scan. Each writes its markdown report to the job summary and uploads its raw JSON as an artifact. |
-| `site-monitor.yml` | daily 13:17 UTC, and by hand | `check`: runs `site/tools/monitor.mts --issue` against the live site ([Site monitor](#site-monitor)). |
 
 `test-site.yml` is path-filtered, so it is not a required check: a required check that never reports leaves every PR that does not touch `site/` pending. `site-pages.yml` runs the unit gate again before it deploys. The facts test compares the page with the README and `action.yml`, so a change to either can fail it.
 
@@ -193,24 +192,6 @@ npm --prefix site run verify:agent-docs -- https://purge-or-keep.andrewconnell.c
 A failing check is a finding in the report, not a failed run. A scan fails only when its scanner returns no usable JSON.
 
 The report and page-list tests are `site/scripts/**/*.test.mts` on `node --test`. The root `npm run test:scripts` runs them, and `npm run typecheck:scripts` type-checks them, so `test-scripts.yml` covers them on every PR. Upgrading afdocs is a deliberate change: `agent-docs/report.jq` reads its JSON shape.
-
-### Site monitor
-
-`site-monitor.yml` runs `site/tools/monitor.mts` once a day. It checks that:
-
-- `/`, `llms.txt`, `index.md`, `robots.txt` and `sitemap.xml` each answer 200 directly, not through a redirect
-- the page has the headers that the shared Worker adds, and answers with markdown when the request asks for it ([How the site is served](#how-the-site-is-served)). A site on another domain skips these two
-- `http://` answers with a redirect to the same host on `https://`
-- the certificate is trusted and expires more than 14 days out. Visitors get Cloudflare's certificate, not the one that GitHub Pages issues
-
-Each check gets three attempts, 10 seconds apart. The report goes to the job summary. A failure fails the run and opens an issue titled "Product site check failed", labeled `type:bug`, or comments on the open one; the next passing run closes it with a comment. The job alone gets `issues: write`.
-
-The script runs straight from the checkout with no install. Its logic is in `site/tools/monitor/lib.mts`, tested by `site/test/monitor.test.ts`. Run it by hand, without touching the issue:
-
-```bash
-node site/tools/monitor.mts                     # the live site
-node site/tools/monitor.mts https://example.com/
-```
 
 ## Analytics
 
