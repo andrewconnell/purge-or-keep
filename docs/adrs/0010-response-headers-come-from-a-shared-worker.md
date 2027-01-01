@@ -62,5 +62,5 @@ Risks & Mitigations:
 
 ## References
 
-- andrewconnell/purge-or-keep#21, andrewconnell/andrewconnell.com#1952
+- Issue: [#21](https://github.com/andrewconnell/purge-or-keep/issues/21)
 - Guide: [`docs/site.md`](../site.md#how-the-site-is-served)
