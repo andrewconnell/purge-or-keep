@@ -10,6 +10,7 @@ describe("loadSite with the real content", () => {
     expect(content.howItWorks?.steps).toHaveLength(4);
     expect(content.features?.items).toHaveLength(6);
     expect(content.quickStart?.steps).toHaveLength(5);
+    expect(content.faq?.items).toHaveLength(6);
     expect(content.agent?.runbook.href).toBe("llms.txt");
     expect(content.usedOn?.sites.map((s) => s.name)).toEqual(["andrewconnell.com"]);
   });
@@ -73,7 +74,7 @@ describe("loadSite optional parts", () => {
   it("drops sections whose files are missing", async () => {
     const c = contentCopy();
     const { rmSync } = await import("node:fs");
-    for (const s of ["how-it-works", "features", "quick-start"]) rmSync(`${c.root}/content/sections/${s}.md`);
+    for (const s of ["how-it-works", "features", "quick-start", "faq"]) rmSync(`${c.root}/content/sections/${s}.md`);
     c.edit("content/site.yml", /\nagent:\n(?: {2}.*\n|\n)*?(?=\S)/, "\n");
     c.edit("content/site.yml", /\nscreenshot:\n(?: {2}.*\n)*/, "\n");
     c.edit("content/site.yml", /\nusedOn:\n(?: {2}.*\n)*/, "\n");
@@ -81,6 +82,7 @@ describe("loadSite optional parts", () => {
     expect(content.howItWorks).toBeUndefined();
     expect(content.features).toBeUndefined();
     expect(content.quickStart).toBeUndefined();
+    expect(content.faq).toBeUndefined();
     expect(content.agent).toBeUndefined();
     expect(content.screenshot).toBeUndefined();
     expect(content.usedOn).toBeUndefined();
@@ -145,6 +147,12 @@ describe("loadSite rejects bad content with a clear message", () => {
       expect(() => loadSite({ root: c.root })).toThrow(message);
     });
   }
+
+  it("fails on a question without a question mark", () => {
+    const c = contentCopy();
+    c.edit("content/sections/faq.md", /^(## .+)\?$/m, "$1");
+    expect(() => loadSite({ root: c.root })).toThrow(/faq\.md.*must be a question/s);
+  });
 
   it("throws ContentError, so the build prints a content message and not a stack", () => {
     const c = contentCopy();

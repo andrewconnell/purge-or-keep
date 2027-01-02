@@ -23,7 +23,7 @@ function fence(value: string, language = ""): string {
 export function renderMarkdown({ content, meta }: SiteData): string {
   const abs = (text: string) => absoluteLinks(meta.url, text);
   const url = (href: string) => absolute(meta.url, href);
-  const { product, hero, agent, screenshot, howItWorks, features, quickStart, usedOn, footer, analytics } = content;
+  const { product, hero, agent, screenshot, howItWorks, features, quickStart, usedOn, faq, footer, analytics } = content;
   const out: string[] = [];
 
   out.push(`# ${product.name}: ${product.tagline}`);
@@ -86,6 +86,12 @@ export function renderMarkdown({ content, meta }: SiteData): string {
   if (usedOn && usedOn.sites.length > 0) {
     out.push(`## ${usedOn.title ?? "Used on"}`);
     out.push(usedOn.sites.map((s) => `- [${s.name}](${s.href})`).join("\n"));
+  }
+
+  if (faq) {
+    out.push(`## ${faq.title}`);
+    if (faq.intro) out.push(abs(faq.intro));
+    for (const { question, answer } of faq.items) out.push(`### ${question}`, abs(answer));
   }
 
   out.push("## Links");

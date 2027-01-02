@@ -110,7 +110,7 @@ describe("JSON-LD", () => {
   const node = (type: string) => graph.find((n) => n["@type"] === type) as JsonLdNode;
 
   it("has the WebSite, WebPage, ImageObject, SoftwareApplication and Person nodes", () => {
-    expect(graph.map((n) => n["@type"])).toEqual(["WebSite", "WebPage", "ImageObject", "SoftwareApplication", "Person"]);
+    expect(graph.map((n) => n["@type"])).toEqual(["WebSite", "WebPage", "ImageObject", "SoftwareApplication", "HowTo", "FAQPage", "Person"]);
   });
 
   it("describes the software", () => {
@@ -133,6 +133,36 @@ describe("JSON-LD", () => {
     const software = { ...site.meta.software, npmUrl: "https://www.npmjs.com/package/x", marketplaceUrl: "https://github.com/marketplace/actions/x" };
     const app = buildJsonLd({ ...site, meta: { ...site.meta, software } })["@graph"].find((n) => n["@type"] === "SoftwareApplication") as JsonLdNode;
     expect(app.sameAs).toEqual(["https://github.com/andrewconnell/purge-or-keep", software.npmUrl, software.marketplaceUrl]);
+  });
+
+  it("has the quick start as a HowTo, step for step", () => {
+    const steps = site.content.quickStart?.steps ?? [];
+    const howTo = node("HowTo") as { step: { position: number; text: string }[] } & JsonLdNode;
+    expect(howTo).toMatchObject({ "@id": `${URL_}#howto`, url: `${URL_}#quick-start`, name: `Set up ${site.content.product.name}`, isPartOf: { "@id": `${URL_}#webpage` } });
+    expect(howTo.step.map((s) => s.position)).toEqual(steps.map((_, i) => i + 1));
+    steps.forEach(({ text, code }, i) => {
+      expect(howTo.step[i]?.text).toContain(plainText(text));
+      if (code) expect(howTo.step[i]?.text).toContain(code.value);
+    });
+    expect(JSON.stringify(howTo)).not.toMatch(/\]\(/);
+  });
+
+  it("has every question on the page, with its answer as plain text", () => {
+    const items = site.content.faq?.items ?? [];
+    expect(items.length).toBeGreaterThan(3);
+    expect(node("FAQPage")).toMatchObject({
+      "@id": `${URL_}#faq`,
+      isPartOf: { "@id": `${URL_}#webpage` },
+      mainEntity: items.map(({ question, answer }) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: plainText(answer) } })),
+    });
+    expect(JSON.stringify(node("FAQPage"))).not.toMatch(/\]\(|\*\*|\{\{/);
+  });
+
+  it("has no HowTo or FAQPage without the sections", () => {
+    const { quickStart: _q, faq: _f, ...content } = site.content;
+    const types = buildJsonLd({ ...site, content })["@graph"].map((n) => n["@type"]);
+    expect(types).not.toContain("HowTo");
+    expect(types).not.toContain("FAQPage");
   });
 
   it("joins the author to andrewconnell.com's Person node", () => {
@@ -218,7 +248,7 @@ describe("index.md", () => {
 
   it("has a heading for every section the page has, in page order", () => {
     const headings = [...md.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    expect(headings).toEqual([content.howItWorks?.title, content.features?.title, content.quickStart?.title, content.agent?.title, "Used on", "Links"]);
+    expect(headings).toEqual([content.howItWorks?.title, content.features?.title, content.quickStart?.title, content.agent?.title, "Used on", content.faq?.title, "Links"]);
   });
 
   it("uses only absolute links", () => {

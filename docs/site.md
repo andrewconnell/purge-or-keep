@@ -9,7 +9,7 @@ The template comes from the companion project, [Zonekeeper](https://github.com/a
 | Path | What it is |
 | --- | --- |
 | `site/content/site.yml` | Metadata, links, the hero, the agent prompt, the screenshot, the used-on list and the footer. Also the robots.txt content signal (`contentSignal`) and the `analytics` block ([Analytics](#analytics)). |
-| `site/content/sections/*.md` | The prose sections: `how-it-works.md`, `features.md`, `quick-start.md`. A missing file drops its section and its header link. |
+| `site/content/sections/*.md` | The prose sections: `how-it-works.md`, `features.md`, `quick-start.md`, `faq.md`. A missing file drops its section and its header link. `faq.md` has no header link. |
 | `site/content/llms.txt` | The agent runbook, served at `/llms.txt`. |
 | `site/content/images/` | Images the content names as `images/<file>`, copied to `dist/images/`. |
 | `site/public/` | Files served as they are: `favicon.svg` and `social.png`. |
@@ -45,7 +45,8 @@ The loader validates everything and fails the build with the file and the path o
 
 - Strings in `site.yml`, the section files and `llms.txt` can use `{{url}}`, `{{repo}}`, `{{npm}}`, `{{marketplace}}` and `{{version}}`. Single braces, such as `{owner}` in a `gh` command, are left alone.
 - Inline text accepts `code`, **bold** and `[links](https://example.com)`. `{rel=nofollow}` right after a link adds nofollow to it on the page. Nothing else is parsed, and no HTML is ever injected.
-- A section file is YAML front matter (`title`, optional `navLabel` and `intro`) and a body. `how-it-works.md` and `features.md` use `## Title` blocks with one paragraph each; a feature sets its icon with `{icon=shield}` after the title. `quick-start.md` uses `1.` list items, each one paragraph with an optional fenced code block indented four spaces.
+- A section file is YAML front matter (`title`, optional `navLabel` and `intro`) and a body. `how-it-works.md` and `features.md` use `## Title` blocks with one paragraph each; a feature sets its icon with `{icon=shield}` after the title. `quick-start.md` uses `1.` list items, each one paragraph with an optional fenced code block indented four spaces. `faq.md` uses `## Question?` blocks with one paragraph each, and is the last section of the page.
+- The JSON-LD has the steps of `quick-start.md` as a `HowTo` and the questions of `faq.md` as a `FAQPage`, so it says only what the page shows. An answer says only what the README or the docs say. Google shows no rich result for either on this site. They are for other search engines and for answer engines.
 - Image widths and heights are read from the files. A light and dark pair must be the same size.
 - After changing the product name, tagline or description, redraw the social card with `npm run social-image` and commit `public/social.png`. It is deterministic: the same inputs give the same bytes.
 
